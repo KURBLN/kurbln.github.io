@@ -1,0 +1,812 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>ACUT 5000 – Straight Letters</title>
+<script src="./vendor/react.js"></script>
+<script src="./vendor/react-dom.js"></script>
+<script src="./support.js"></script>
+<script src="./intro.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap">
+<style>
+body{margin:0;background:#0a0a0c}
+*{box-sizing:border-box}
+a{color:inherit}
+/* NACHTSCHICHT: Die Seite ist schwarz und still. Farbe gibt es nur in seinen Pieces. */
+.site{--bg:#0a0a0c;--bg2:#111114;--line:#26262c;--fg:#ecebf2;--paint:#e6e3fb;--mute:#8d8c93;--acc:#ff2d95;font-family:'Archivo',system-ui,sans-serif;font-stretch:100%;color:var(--fg);background:var(--bg);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+.x{font-family:'Archivo',sans-serif;font-stretch:125%;font-weight:900;text-transform:uppercase;letter-spacing:-.02em;line-height:.93;margin:0}
+.c{font-family:'Archivo',sans-serif;font-stretch:62%;font-weight:800;text-transform:uppercase;letter-spacing:.01em;line-height:.9;margin:0}
+.m{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+.wrap{max-width:1360px;margin:0 auto;padding-inline:clamp(18px,3.4vw,48px)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.g{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:clamp(14px,1.8vw,24px)}
+.hair{border:0;border-top:1px solid var(--line);margin:0}
+.lbl{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:14px 0;border-top:1px solid var(--line);margin-bottom:clamp(30px,4vw,56px)}
+.lbl .m{color:var(--mute)}
+.lbl .m b{color:var(--fg);font-weight:600}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:52px;padding:0 26px;border:1px solid var(--fg);border-radius:0;background:var(--fg);color:var(--bg);font-family:'JetBrains Mono',monospace;font-weight:600;font-size:13px;letter-spacing:.14em;text-transform:uppercase;text-decoration:none;cursor:pointer;transition:background .15s,color .15s}
+.btn:hover{background:var(--acc);border-color:var(--acc);color:#0a0a0c}
+.btn.o{background:transparent;color:var(--fg)}
+.btn.o:hover{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.btn.sm{min-height:44px;padding:0 18px;font-size:12px}
+.btn .ar{display:inline-block;transition:transform .15s}
+.btn:hover .ar{transform:translateX(4px)}
+.btn:focus-visible,.ib:focus-visible,a:focus-visible,.pb:focus-visible,.field:focus-visible,.mline:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.ib{display:inline-flex;align-items:center;gap:8px;min-height:44px;min-width:44px;padding:0 12px;background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:0;font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
+.ib:hover{border-color:var(--fg)}
+.nl{display:inline-flex;align-items:center;min-height:44px;padding:0 10px;text-decoration:none;font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.nl:hover{color:var(--fg)}
+@media (max-width:860px){.nl{display:none}}
+
+/* HERO */
+.hero{position:relative;height:clamp(600px,calc(100svh - 62px),940px);min-height:600px;overflow:hidden;background:#0d0d10}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hero .shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(10,10,12,.5),transparent 14%,transparent 78%,rgba(10,10,12,.92))}
+
+/* MANIFEST */
+.mline{display:grid;grid-template-columns:clamp(40px,6vw,90px) 1fr;align-items:baseline;gap:12px;padding:clamp(10px,1.4vw,18px) 0;border-top:1px solid var(--line);text-decoration:none;color:var(--fg)}
+.mline:last-child{border-bottom:1px solid var(--line)}
+.mline .c{font-size:clamp(44px,7.2vw,116px);line-height:.95;transition:color .2s}
+.mline:hover .c{color:transparent;background:linear-gradient(180deg,#ff2d95,#b03cff 40%,#3a6bff 70%,#19e3ff);-webkit-background-clip:text;background-clip:text}
+
+
+/* WORK */
+.tile{position:relative;margin:0;overflow:hidden;background:#141418}
+.tile canvas{display:block;width:100%;height:100%;transition:transform .7s cubic-bezier(.2,.8,.2,1)}
+.tile:hover canvas{transform:scale(1.035)}
+.tile figcaption{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:14px 16px;background:linear-gradient(0deg,rgba(10,10,12,.85),transparent)}
+.w-a{grid-column:1/-1;aspect-ratio:16/9}.w-b{grid-column:1/-1;aspect-ratio:4/3}.w-s{grid-column:1/-1;aspect-ratio:4/3}
+@media (min-width:900px){.w-a{grid-column:span 8;grid-row:span 2;aspect-ratio:auto;min-height:100%}.w-b{grid-column:span 4}.w-s{grid-column:span 4}}
+
+/* STORY */
+.photo{position:relative;aspect-ratio:4/5;background:repeating-linear-gradient(0deg,transparent 0 22px,rgba(0,0,0,.55) 22px 25px),repeating-linear-gradient(90deg,transparent 0 58px,rgba(0,0,0,.45) 58px 61px),linear-gradient(160deg,#6b5a52,#3a302c 60%,#1c1816);filter:grayscale(1) contrast(1.15);outline:1px dashed #55545a;outline-offset:8px;display:flex;align-items:flex-end;padding:18px;overflow:hidden}
+.photo:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,transparent 40%,rgba(0,0,0,.7));pointer-events:none}
+.yr{display:grid;grid-template-columns:110px 1fr;gap:18px;padding:18px 0;border-top:1px solid var(--line)}
+
+/* SHOP */
+.card{display:flex;flex-direction:column;background:var(--bg2);border:1px solid var(--line);transition:border-color .2s}
+.card:hover{border-color:var(--fg)}
+.card .art{aspect-ratio:4/3;overflow:hidden;border-bottom:1px solid var(--line)}
+.card .art canvas{display:block;width:100%;height:100%}
+.tier{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}
+.tier.hot{color:var(--acc)}
+.meter{height:3px;background:var(--line);position:relative}
+.meter i{position:absolute;left:0;top:0;bottom:0;background:var(--acc)}
+.field{flex:1;min-width:220px;min-height:52px;padding:0 16px;background:transparent;color:var(--fg);border:1px solid var(--fg);border-radius:0;font-family:'JetBrains Mono',monospace;font-size:14px}
+.field::placeholder{color:#6d6c73}
+.field.err{border-color:var(--acc)}
+
+/* SOUND */
+.bars{display:flex;align-items:flex-end;gap:3px;height:64px}
+.bar{flex:1;min-width:3px;height:100%;background:var(--fg);transform-origin:bottom;transform:scaleY(.06);animation:bar var(--beat,.68s) ease-in-out infinite alternate;animation-play-state:paused;animation-delay:calc(var(--i,0) * -.07s)}
+.bar:nth-child(3n){animation-duration:calc(var(--beat,.68s) * .5)}
+.bar:nth-child(5n){background:var(--acc);animation-duration:calc(var(--beat,.68s) * 1.5)}
+.site[data-playing="true"] .bar{animation-play-state:running}
+@keyframes bar{0%{transform:scaleY(.06)}100%{transform:scaleY(1)}}
+@keyframes marq{to{transform:translateX(-50%)}}
+.marq{display:flex;width:max-content;animation:marq 46s linear infinite}
+.pb{width:52px;height:52px;min-width:52px;border:1px solid var(--fg);border-radius:50%;background:transparent;color:var(--fg);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s,color .15s}
+.pb:hover,.trk.on .pb{background:var(--fg);color:var(--bg)}
+.trk{display:grid;grid-template-columns:52px 120px 1fr auto auto;gap:20px;align-items:center;padding:16px 0;border-top:1px solid var(--line)}
+.trk:last-child{border-bottom:1px solid var(--line)}
+.trk.on .c{color:var(--acc)}
+@media (max-width:760px){.trk{grid-template-columns:52px 1fr}.trk .hide-s{display:none}}
+
+.cartpanel{position:absolute;right:clamp(18px,3.4vw,48px);top:calc(100% + 1px);width:min(400px,calc(100% - 36px));background:#0f0f12;border:1px solid var(--fg);z-index:30;padding:22px}
+.ci{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.ci button{min-height:44px;min-width:44px;background:transparent;border:1px solid var(--line);color:var(--fg);cursor:pointer;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+@media (min-width:900px){.c7{grid-column:1/8!important}.c5{grid-column:8/13!important}.c6a{grid-column:1/7!important}.c6b{grid-column:7/13!important}.c4{grid-column:1/5!important}.c8{grid-column:6/13!important}}
+/* Tag-Teile als Design-Elemente. .spray: wird beim Reinscrollen "gesprüht" (Masken-Wisch von links). */
+.part{display:block;background:currentColor;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;-webkit-mask-size:contain;mask-size:contain;color:var(--paint)}
+.part.spray{-webkit-mask-size:contain,300% 100%;mask-size:contain,300% 100%;-webkit-mask-position:center,100% 0;mask-position:center,100% 0;-webkit-mask-composite:source-in;mask-composite:intersect;transition:-webkit-mask-position 1.3s cubic-bezier(.4,.1,.3,1),mask-position 1.3s cubic-bezier(.4,.1,.3,1)}
+.part.spray[data-in]{-webkit-mask-position:center,0 0;mask-position:center,0 0}
+.part.flip{transform:scaleX(-1)}
+.ip{display:inline-block;vertical-align:middle}
+.p-tag{-webkit-mask-image:url(./logo_tag.png);mask-image:url(./logo_tag.png);aspect-ratio:1455/827}
+.p-tag.spray{-webkit-mask-image:url(./logo_tag.png),linear-gradient(90deg,#000 0 34.5%,rgba(0,0,0,.5) 37%,transparent 40%);mask-image:url(./logo_tag.png),linear-gradient(90deg,#000 0 34.5%,rgba(0,0,0,.5) 37%,transparent 40%)}
+.p-speed{-webkit-mask-image:url(./part_speed.png);mask-image:url(./part_speed.png);aspect-ratio:218/173}
+.p-speed.spray{-webkit-mask-image:url(./part_speed.png),linear-gradient(90deg,#000 0 34.5%,rgba(0,0,0,.5) 37%,transparent 40%);mask-image:url(./part_speed.png),linear-gradient(90deg,#000 0 34.5%,rgba(0,0,0,.5) 37%,transparent 40%)}
+.p-speed2{-webkit-mask-image:url(./part_speed2.png);mask-image:url(./part_speed2.png);aspect-ratio:159/200}
+.p-speed2.spray{-webkit-mask-image:url(./part_speed2.png),linear-gradient(90deg,#000 0 34.5%,rgba(0,0,0,.5) 37%,transparent 40%);mask-image:url(./part_speed2.png),linear-gradient(90deg,#000 0 34.5%,rgba(0,0,0,.5) 37%,transparent 40%)}
+.p-arrow{-webkit-mask-image:url(./part_arrow.png);mask-image:url(./part_arrow.png);aspect-ratio:297/256}
+.p-arrow.spray{-webkit-mask-image:url(./part_arrow.png),linear-gradient(90deg,#000 0 34.5%,rgba(0,0,0,.5) 37%,transparent 40%);mask-image:url(./part_arrow.png),linear-gradient(90deg,#000 0 34.5%,rgba(0,0,0,.5) 37%,transparent 40%)}
+.p-zig{-webkit-mask-image:url(./part_zig.png);mask-image:url(./part_zig.png);aspect-ratio:316/452}
+.p-zig.spray{-webkit-mask-image:url(./part_zig.png),linear-gradient(90deg,#000 0 34.5%,rgba(0,0,0,.5) 37%,transparent 40%);mask-image:url(./part_zig.png),linear-gradient(90deg,#000 0 34.5%,rgba(0,0,0,.5) 37%,transparent 40%)}
+.p-cross{-webkit-mask-image:url(./part_cross.png);mask-image:url(./part_cross.png);aspect-ratio:209/273}
+.p-cross.spray{-webkit-mask-image:url(./part_cross.png),linear-gradient(90deg,#000 0 34.5%,rgba(0,0,0,.5) 37%,transparent 40%);mask-image:url(./part_cross.png),linear-gradient(90deg,#000 0 34.5%,rgba(0,0,0,.5) 37%,transparent 40%)}
+.p-swoosh{-webkit-mask-image:url(./part_swoosh.png);mask-image:url(./part_swoosh.png);aspect-ratio:1028/259}
+.p-swoosh.spray{-webkit-mask-image:url(./part_swoosh.png),linear-gradient(90deg,#000 0 34.5%,rgba(0,0,0,.5) 37%,transparent 40%);mask-image:url(./part_swoosh.png),linear-gradient(90deg,#000 0 34.5%,rgba(0,0,0,.5) 37%,transparent 40%)}
+.p-loop{-webkit-mask-image:url(./part_loop.png);mask-image:url(./part_loop.png);aspect-ratio:209/499}
+.p-loop.spray{-webkit-mask-image:url(./part_loop.png),linear-gradient(90deg,#000 0 34.5%,rgba(0,0,0,.5) 37%,transparent 40%);mask-image:url(./part_loop.png),linear-gradient(90deg,#000 0 34.5%,rgba(0,0,0,.5) 37%,transparent 40%)}
+.logo{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--paint)}
+.logo .part{height:42px;transition:color .2s}
+.logo:hover .part{color:var(--acc)}
+.lbl .m .part{display:inline-block;height:16px;vertical-align:-3px;margin-right:8px;color:var(--acc)}
+.mline{grid-template-columns:clamp(46px,6vw,90px) 1fr auto}
+.mline .part{height:clamp(26px,3vw,44px)}
+.divider{position:relative;height:clamp(80px,13vw,200px);margin:0 auto;max-width:1360px;padding-inline:clamp(18px,3.4vw,48px)}
+.divider .part{height:100%;}
+@media (prefers-reduced-motion:reduce){.part.spray{transition:none}}
+/* WAND-NAVIGATION: explodierte Shards wie in seinen Bildern, jede Scherbe ein Bereich */
+.wallnav{display:block;width:100%;height:auto;background:#0a0a0c;user-select:none}
+.wallnav .sh{cursor:pointer;outline:none}
+.wallnav .mv{transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.wallnav .dim{fill:#0a0a0c;opacity:.52;transition:opacity .3s}
+.wallnav .edge{fill:none;stroke:#0a0a0c;stroke-width:7;stroke-linejoin:miter}
+.wallnav .lab{font-family:'Archivo',sans-serif;font-stretch:62%;font-weight:800;text-transform:uppercase;fill:#ecebf2;paint-order:stroke;stroke:#0a0a0c;stroke-width:6px;letter-spacing:.01em}
+.wallnav .no{font-family:'JetBrains Mono',monospace;fill:#ecebf2;paint-order:stroke;stroke:#0a0a0c;stroke-width:4px;letter-spacing:.14em}
+.wallnav .sh:hover .mv,.wallnav .sh:focus-visible .mv{transform:translate(var(--dx),var(--dy))}
+.wallnav .sh:hover .dim,.wallnav .sh:focus-visible .dim{opacity:0}
+.wallnav .sh:hover .lab,.wallnav .sh:focus-visible .lab{fill:var(--acc)}
+.wallnav .sh:focus-visible .edge{stroke:var(--acc)}
+.wallnav .spl{stroke:#0a0a0c;stroke-width:2;pointer-events:none}
+.wallnav .core polygon{transition:fill .2s}
+.wallnav .core:hover polygon{fill:#1a1a1f}
+.wn-m{display:none}
+@media (max-width:760px){.wn-d{display:none}.wn-m{display:block}}
+.menu{position:fixed;inset:0;z-index:90;background:#0a0a0c;overflow:auto;display:flex;flex-direction:column}
+.menu .top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px clamp(18px,3.4vw,48px);border-bottom:1px solid var(--line)}
+.menu .wallnav{flex:1;max-height:calc(100svh - 70px);width:100%;object-fit:contain}
+.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transition:transform .7s cubic-bezier(.2,.8,.2,1)}
+.tile:hover img{transform:scale(1.035)}
+.card .art img{display:block;width:100%;height:100%;object-fit:cover}
+@media (max-width:520px){.hide-xs{display:none}}
+.w-s figcaption .m{display:none}
+@media (min-width:900px){.w-s{grid-column:span 3}}
+@media (prefers-reduced-motion:reduce){.marq,.bar{animation:none!important}.bar{transform:scaleY(.5)}}
+</style>
+</helmet>
+
+<div class="site" data-playing="{{playingStr}}" style="--beat:{{beat}}s;--acc:{{accent}}">
+
+<header style="position:sticky;top:0;z-index:40;background:rgba(10,10,12,.86);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)">
+<div class="wrap" style="display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:62px">
+<a class="logo" href="#top" onClick="{{replayTag}}" aria-label="ACUT 5000 – Start, Tag nochmal sprühen"><span class="part p-tag" style="" aria-hidden="true"></span><span class="m" style="color:var(--mute)">5000</span></a>
+<nav aria-label="Hauptnavigation" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+<a class="nl" href="#work">Work</a><a class="nl" href="#story">Story</a><a class="nl" href="#shop">Shop</a><a class="nl" href="#sound">Sound</a><a class="nl" href="#kontakt">Kontakt</a>
+<button class="ib" onClick="{{toggleMenu}}" aria-label="Wand-Navigation öffnen" style="border-color:var(--paint);color:var(--paint)">Wand</button>
+<button class="ib hide-xs" onClick="{{toggleSound}}" aria-label="Beat an- oder ausschalten"><svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true"><rect x="0" y="5" width="2.5" height="9" fill="currentColor"></rect><rect x="5" y="0" width="2.5" height="14" fill="currentColor"></rect><rect x="10" y="3" width="2.5" height="11" fill="currentColor"></rect><rect x="15" y="7" width="2.5" height="7" fill="currentColor"></rect></svg><span>{{soundLabel}}</span></button>
+<button class="ib" onClick="{{toggleCart}}" aria-label="Warenkorb öffnen"><span>Korb</span><span style="color:var(--acc)">{{cartCount}}</span></button>
+</nav>
+</div>
+<sc-if value="{{cartOpen}}" hint-placeholder-val="{{ false }}">
+<div class="cartpanel" role="dialog" aria-label="Warenkorb">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h2 class="c" style="font-size:34px">Warenkorb</h2><button class="ib" onClick="{{toggleCart}}" aria-label="Warenkorb schließen">✕</button></div>
+<sc-if value="{{cartEmpty}}" hint-placeholder-val="{{ true }}"><p style="margin:14px 0 6px;font-size:15px;line-height:1.5;color:var(--mute)">Noch leer.</p></sc-if>
+<sc-for list="{{cartItems}}" as="ci" hint-placeholder-count="2"><div class="ci"><div><div class="m" style="color:var(--mute)">{{ci.kind}}</div><div style="font-weight:700;margin-top:4px">{{ci.title}}</div></div><button onClick="{{ci.remove}}" aria-label="Entfernen">Weg</button></div></sc-for>
+<a class="btn" href="#kontakt" style="width:100%;margin-top:18px">Zur Kasse <span class="ar">→</span></a>
+<p class="m" style="margin:14px 0 0;color:var(--mute)">[Checkout: Stripe / PayPal anbinden]</p>
+</div>
+</sc-if>
+</header>
+
+<!-- MENÜ: die Wand als Navigation, auch mobil -->
+<sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}">
+<div class="menu" role="dialog" aria-label="Wand-Navigation">
+<div class="top"><span class="m" style="color:var(--mute)">Wähl eine Scherbe</span><button class="ib" onClick="{{toggleMenu}}" aria-label="Navigation schließen">✕ Schließen</button></div>
+<svg class="wallnav wn-d" viewBox="0 0 1400 820" role="navigation" aria-label="Wand-Navigation">
+<defs>
+<clipPath id="moc0"><polygon points="715.9,327.0 638.2,257.3 -51.2,-1675.7 1059.9,-2003.0 2029.1,-1368.5 813.8,283.1"></polygon></clipPath>
+<clipPath id="moc1"><polygon points="801.1,394.6 824.5,291.3 2151.9,-1271.1 2991.0,-472.5 2926.1,684.1 886.4,455.6"></polygon></clipPath>
+<clipPath id="moc2"><polygon points="785.2,502.1 884.6,468.6 2903.2,839.2 2631.0,1965.1 1597.0,2487.2 771.0,607.0"></polygon></clipPath>
+<clipPath id="moc3"><polygon points="684.1,542.2 768.1,611.9 1451.2,2544.9 340.1,2872.2 -629.1,2237.7 588.7,586.1"></polygon></clipPath>
+<clipPath id="moc4"><polygon points="598.9,474.6 574.2,577.9 -751.9,2140.3 -1591.0,1341.7 -1526.1,185.1 513.2,413.6"></polygon></clipPath>
+<clipPath id="moc5"><polygon points="614.8,367.1 515.8,400.6 -1503.2,30.0 -1231.0,-1095.9 -197.0,-1618.0 620.7,262.2"></polygon></clipPath>
+</defs>
+<rect width="1400" height="820" fill="#0a0a0c"></rect>
+<a class="sh" href="#manifest" aria-label="Manifest" style="--dx:2.3px;--dy:-15.8px"><g class="mv"><g clip-path="url(#moc0)"><image href="./work_bw.jpg" x="546.4" y="0.0" width="475.7" height="327.0" preserveAspectRatio="xMidYMid slice"></image><rect class="dim" width="1400" height="820"></rect></g><polygon class="edge" points="715.9,327.0 638.2,257.3 -51.2,-1675.7 1059.9,-2003.0 2029.1,-1368.5 813.8,283.1"></polygon><text class="no" x="747.9" y="56.2" text-anchor="middle" font-size="16.7">01</text><text class="lab" x="747.9" y="110.5" text-anchor="middle" font-size="69.7">Manifest</text></g></a>
+<a class="sh" href="#work" aria-label="Work" style="--dx:14.9px;--dy:-5.9px"><g class="mv"><g clip-path="url(#moc1)"><image href="./work_wild.jpg" x="801.1" y="0.0" width="598.9" height="513.1" preserveAspectRatio="xMidYMid slice"></image><rect class="dim" width="1400" height="820"></rect></g><polygon class="edge" points="801.1,394.6 824.5,291.3 2151.9,-1271.1 2991.0,-472.5 2926.1,684.1 886.4,455.6"></polygon><text class="no" x="1004.6" y="259.6" text-anchor="middle" font-size="16.7">02</text><text class="lab" x="1004.6" y="314.0" text-anchor="middle" font-size="69.7">Work</text></g></a>
+<a class="sh" href="#story" aria-label="Story" style="--dx:12.5px;--dy:9.9px"><g class="mv"><g clip-path="url(#moc2)"><image href="./work_arch.jpg" x="771.0" y="468.6" width="629.0" height="351.4" preserveAspectRatio="xMidYMid slice"></image><rect class="dim" width="1400" height="820"></rect></g><polygon class="edge" points="785.2,502.1 884.6,468.6 2903.2,839.2 2631.0,1965.1 1597.0,2487.2 771.0,607.0"></polygon><text class="no" x="956.7" y="583.7" text-anchor="middle" font-size="16.7">03</text><text class="lab" x="956.7" y="638.1" text-anchor="middle" font-size="69.7">Story</text></g></a>
+<a class="sh" href="#shop" aria-label="Shop" style="--dx:-2.3px;--dy:15.8px"><g class="mv"><g clip-path="url(#moc3)"><image href="./work_explosion.jpg" x="416.2" y="542.2" width="425.5" height="277.8" preserveAspectRatio="xMidYMid slice"></image><rect class="dim" width="1400" height="820"></rect></g><polygon class="edge" points="684.1,542.2 768.1,611.9 1451.2,2544.9 340.1,2872.2 -629.1,2237.7 588.7,586.1"></polygon><text class="no" x="652.1" y="683.6" text-anchor="middle" font-size="16.7">04</text><text class="lab" x="652.1" y="738.0" text-anchor="middle" font-size="69.7">Shop</text></g></a>
+<a class="sh" href="#sound" aria-label="Sound" style="--dx:-14.9px;--dy:5.9px"><g class="mv"><g clip-path="url(#moc4)"><image href="./work_neon.jpg" x="0.0" y="356.1" width="598.9" height="463.9" preserveAspectRatio="xMidYMid slice"></image><rect class="dim" width="1400" height="820"></rect></g><polygon class="edge" points="598.9,474.6 574.2,577.9 -751.9,2140.3 -1591.0,1341.7 -1526.1,185.1 513.2,413.6"></polygon><text class="no" x="395.4" y="500.8" text-anchor="middle" font-size="16.7">05</text><text class="lab" x="395.4" y="555.2" text-anchor="middle" font-size="69.7">Sound</text></g></a>
+<a class="sh" href="#kontakt" aria-label="Kontakt" style="--dx:-12.5px;--dy:-9.9px"><g class="mv"><g clip-path="url(#moc5)"><image href="./work_sun.jpg" x="0.0" y="0.0" width="620.7" height="400.6" preserveAspectRatio="xMidYMid slice"></image><rect class="dim" width="1400" height="820"></rect></g><polygon class="edge" points="614.8,367.1 515.8,400.6 -1503.2,30.0 -1231.0,-1095.9 -197.0,-1618.0 620.7,262.2"></polygon><text class="no" x="443.3" y="176.8" text-anchor="middle" font-size="16.7">06</text><text class="lab" x="443.3" y="231.1" text-anchor="middle" font-size="69.7">Kontakt</text></g></a>
+<polygon class="spl" points="636.7,276.5 589.2,171.6 551.2,62.8 596.8,168.5" fill="#ffe600"></polygon>
+<polygon class="spl" points="787.2,310.2 871.5,180.8 964.6,57.5 878.5,185.7" fill="#e8231f"></polygon>
+<polygon class="spl" points="885.0,468.0 949.8,475.6 1013.2,491.1 948.7,481.9" fill="#1f4fd8"></polygon>
+<polygon class="spl" points="747.1,558.5 804.0,696.5 853.0,837.6 797.6,698.9" fill="#ff2d95"></polygon>
+<polygon class="spl" points="580.8,596.3 497.1,720.1 403.5,836.7 489.2,714.3" fill="#19e3ff"></polygon>
+<polygon class="spl" points="531.2,414.0 404.1,409.3 279.1,383.3 406.0,392.3" fill="#ff7a1a"></polygon>
+<polygon class="spl" points="627.6,269.2 552.4,127.5 499.2,-24.3 570.1,119.6" fill="#c6ff3a"></polygon>
+<polygon class="spl" points="803.6,315.8 845.2,261.6 893.4,213.0 850.5,266.2" fill="#ffe600"></polygon>
+<polygon class="spl" points="852.6,450.5 970.8,459.2 1088.2,475.2 970.2,465.1" fill="#e8231f"></polygon>
+<polygon class="spl" points="766.0,576.0 808.1,649.7 837.7,729.6 798.0,654.5" fill="#1f4fd8"></polygon>
+<polygon class="spl" points="599.5,551.9 536.3,635.2 463.6,710.5 528.7,628.7" fill="#ff2d95"></polygon>
+<polygon class="spl" points="502.5,400.5 450.9,395.0 400.4,382.8 451.8,389.6" fill="#19e3ff"></polygon>
+<polygon class="spl" points="654.5,308.9 598.6,180.8 559.6,46.3 612.2,175.8" fill="#ff7a1a"></polygon>
+<polygon class="spl" points="781.0,329.0 810.2,282.7 847.4,242.4 816.5,287.5" fill="#c6ff3a"></polygon>
+<polygon class="spl" points="845.3,450.4 981.3,455.0 1115.6,479.8 979.7,471.1" fill="#ffe600"></polygon>
+<polygon class="spl" points="750.0,582.8 787.0,665.1 807.5,753.2 773.8,669.7" fill="#e8231f"></polygon>
+<polygon class="spl" points="612.7,544.0 535.3,654.9 444.3,755.3 524.5,646.4" fill="#1f4fd8"></polygon>
+<polygon class="spl" points="567.3,410.1 410.5,391.2 256.9,352.9 413.2,375.8" fill="#ff2d95"></polygon>
+<a class="core" href="#top" aria-label="Nach oben"><polygon points="843.4,434.6 789.8,471.8 812.8,547.4 741.6,535.1 700.0,585.7 658.3,535.2 588.6,546.0 610.8,471.6 549.6,434.6 613.3,398.7 598.9,333.5 664.3,348.4 700.0,272.6 742.2,332.7 802.9,331.7 784.4,399.7" fill="#0a0a0c" stroke="#e6e3fb" stroke-width="3" stroke-linejoin="miter"></polygon><image href="./logo_tag.png" x="553.6" y="351.4" width="292.7" height="166.4"></image></a>
+</svg>
+<svg class="wallnav wn-m" viewBox="0 0 600 900" role="navigation" aria-label="Wand-Navigation">
+<defs>
+<clipPath id="mmc0"><polygon points="311.6,398.3 252.5,347.3 -182.9,-879.6 531.4,-1090.0 1154.4,-682.1 379.4,366.2"></polygon></clipPath>
+<clipPath id="mmc1"><polygon points="374.0,447.7 390.2,372.1 1233.4,-619.5 1772.8,-106.1 1731.0,637.4 437.2,492.3"></polygon></clipPath>
+<clipPath id="mmc2"><polygon points="362.4,526.4 435.4,501.9 1716.3,737.1 1541.4,1460.9 876.6,1796.5 356.2,603.2"></polygon></clipPath>
+<clipPath id="mmc3"><polygon points="288.4,555.7 349.6,606.7 782.9,1833.6 68.6,2044.0 -554.4,1636.1 218.2,587.8"></polygon></clipPath>
+<clipPath id="mmc4"><polygon points="226.0,506.3 213.7,581.9 -633.4,1573.5 -1172.8,1060.1 -1131.0,316.6 163.1,461.7"></polygon></clipPath>
+<clipPath id="mmc5"><polygon points="237.6,427.6 164.0,452.1 -1116.3,216.9 -941.4,-506.9 -276.6,-842.5 241.8,350.8"></polygon></clipPath>
+</defs>
+<rect width="600" height="900" fill="#0a0a0c"></rect>
+<a class="sh" href="#manifest" aria-label="Manifest" style="--dx:2.3px;--dy:-15.8px"><g class="mv"><g clip-path="url(#mmc0)"><image href="./work_bw.jpg" x="129.2" y="0.0" width="470.8" height="398.3" preserveAspectRatio="xMidYMid slice"></image><rect class="dim" width="600" height="900"></rect></g><polygon class="edge" points="311.6,398.3 252.5,347.3 -182.9,-879.6 531.4,-1090.0 1154.4,-682.1 379.4,366.2"></polygon><text class="no" x="335.0" y="200.1" text-anchor="middle" font-size="12.2">01</text><text class="lab" x="335.0" y="239.9" text-anchor="middle" font-size="51.0">Manifest</text></g></a>
+<a class="sh" href="#work" aria-label="Work" style="--dx:14.9px;--dy:-5.9px"><g class="mv"><g clip-path="url(#mmc1)"><image href="./work_wild.jpg" x="374.0" y="125.4" width="226.0" height="385.2" preserveAspectRatio="xMidYMid slice"></image><rect class="dim" width="600" height="900"></rect></g><polygon class="edge" points="374.0,447.7 390.2,372.1 1233.4,-619.5 1772.8,-106.1 1731.0,637.4 437.2,492.3"></polygon><text class="no" x="522.9" y="349.0" text-anchor="middle" font-size="12.2">02</text><text class="lab" x="522.9" y="388.8" text-anchor="middle" font-size="51.0">Work</text></g></a>
+<a class="sh" href="#story" aria-label="Story" style="--dx:12.5px;--dy:9.9px"><g class="mv"><g clip-path="url(#mmc2)"><image href="./work_arch.jpg" x="356.2" y="501.9" width="243.8" height="398.1" preserveAspectRatio="xMidYMid slice"></image><rect class="dim" width="600" height="900"></rect></g><polygon class="edge" points="362.4,526.4 435.4,501.9 1716.3,737.1 1541.4,1460.9 876.6,1796.5 356.2,603.2"></polygon><text class="no" x="487.9" y="586.1" text-anchor="middle" font-size="12.2">03</text><text class="lab" x="487.9" y="625.9" text-anchor="middle" font-size="51.0">Story</text></g></a>
+<a class="sh" href="#shop" aria-label="Shop" style="--dx:-2.3px;--dy:15.8px"><g class="mv"><g clip-path="url(#mmc3)"><image href="./work_explosion.jpg" x="0.0" y="555.7" width="453.2" height="344.3" preserveAspectRatio="xMidYMid slice"></image><rect class="dim" width="600" height="900"></rect></g><polygon class="edge" points="288.4,555.7 349.6,606.7 782.9,1833.6 68.6,2044.0 -554.4,1636.1 218.2,587.8"></polygon><text class="no" x="265.0" y="674.3" text-anchor="middle" font-size="12.2">04</text><text class="lab" x="265.0" y="714.1" text-anchor="middle" font-size="51.0">Shop</text></g></a>
+<a class="sh" href="#sound" aria-label="Sound" style="--dx:-14.9px;--dy:5.9px"><g class="mv"><g clip-path="url(#mmc4)"><image href="./work_neon.jpg" x="0.0" y="443.4" width="226.0" height="388.6" preserveAspectRatio="xMidYMid slice"></image><rect class="dim" width="600" height="900"></rect></g><polygon class="edge" points="226.0,506.3 213.7,581.9 -633.4,1573.5 -1172.8,1060.1 -1131.0,316.6 163.1,461.7"></polygon><text class="no" x="77.1" y="525.5" text-anchor="middle" font-size="12.2">05</text><text class="lab" x="77.1" y="565.2" text-anchor="middle" font-size="51.0">Sound</text></g></a>
+<a class="sh" href="#kontakt" aria-label="Kontakt" style="--dx:-12.5px;--dy:-9.9px"><g class="mv"><g clip-path="url(#mmc5)"><image href="./work_sun.jpg" x="0.0" y="0.0" width="241.8" height="452.1" preserveAspectRatio="xMidYMid slice"></image><rect class="dim" width="600" height="900"></rect></g><polygon class="edge" points="237.6,427.6 164.0,452.1 -1116.3,216.9 -941.4,-506.9 -276.6,-842.5 241.8,350.8"></polygon><text class="no" x="112.1" y="288.3" text-anchor="middle" font-size="12.2">06</text><text class="lab" x="112.1" y="328.1" text-anchor="middle" font-size="51.0">Kontakt</text></g></a>
+<polygon class="spl" points="261.1,381.4 235.8,332.7 219.9,279.9 243.4,329.5" fill="#ffe600"></polygon>
+<polygon class="spl" points="380.0,379.2 418.4,321.2 467.7,271.9 427.1,328.2" fill="#e8231f"></polygon>
+<polygon class="spl" points="437.8,505.5 497.4,515.1 555.9,529.9 496.5,519.2" fill="#1f4fd8"></polygon>
+<polygon class="spl" points="345.9,579.9 391.5,674.0 431.1,770.8 386.7,676.1" fill="#ff2d95"></polygon>
+<polygon class="spl" points="223.5,581.5 188.0,638.8 144.0,690.1 181.3,633.9" fill="#19e3ff"></polygon>
+<polygon class="spl" points="201.2,461.8 148.2,455.8 95.9,445.7 148.7,452.5" fill="#ff7a1a"></polygon>
+<polygon class="spl" points="260.7,371.1 226.9,292.9 201.4,211.4 233.6,290.3" fill="#c6ff3a"></polygon>
+<polygon class="spl" points="384.7,368.8 439.6,291.5 501.6,219.7 445.3,296.0" fill="#ffe600"></polygon>
+<polygon class="spl" points="422.9,491.3 532.3,497.9 640.4,516.6 531.2,507.6" fill="#e8231f"></polygon>
+<polygon class="spl" points="350.3,615.0 369.5,656.9 381.7,701.3 363.9,658.9" fill="#1f4fd8"></polygon>
+<polygon class="spl" points="235.8,559.6 193.0,623.9 141.2,681.4 185.9,618.4" fill="#ff2d95"></polygon>
+<polygon class="spl" points="164.7,464.6 80.4,463.2 -2.9,449.3 81.3,453.2" fill="#19e3ff"></polygon>
+<polygon class="spl" points="256.9,351.9 224.8,272.1 200.9,189.4 231.3,269.8" fill="#ff7a1a"></polygon>
+<polygon class="spl" points="387.8,368.3 455.7,274.9 532.9,188.9 463.1,280.9" fill="#c6ff3a"></polygon>
+<polygon class="spl" points="399.0,491.3 493.6,499.3 586.9,518.4 492.4,508.2" fill="#ffe600"></polygon>
+<polygon class="spl" points="348.8,607.0 376.7,660.3 390.9,719.1 365.8,664.5" fill="#e8231f"></polygon>
+<polygon class="spl" points="240.2,554.7 198.5,616.9 148.9,673.1 192.2,612.1" fill="#1f4fd8"></polygon>
+<polygon class="spl" points="200.7,466.4 100.4,458.6 0.7,444.9 100.9,453.9" fill="#ff2d95"></polygon>
+<a class="core" href="#top" aria-label="Nach oben"><polygon points="405.8,477.0 364.4,503.7 379.0,556.0 330.2,549.9 300.0,581.7 272.2,544.2 218.4,558.6 226.9,507.3 178.5,477.0 227.2,446.8 222.8,399.8 272.4,410.3 300.0,366.0 330.3,403.9 388.2,388.8 363.1,450.9" fill="#0a0a0c" stroke="#e6e3fb" stroke-width="3" stroke-linejoin="miter"></polygon><image href="./logo_tag.png" x="192.9" y="416.1" width="214.2" height="121.7"></image></a>
+</svg>
+</div>
+</sc-if>
+
+<!-- HERO: der Tag wird live auf eine Berliner Wand gesprüht -->
+<section id="top" class="hero">
+<h1 class="sr">ACUT 5000 – Graffiti und Rap aus Berlin</h1>
+<canvas id="heroWall" aria-hidden="true"></canvas>
+<div class="shade" aria-hidden="true"></div>
+<div class="wrap" style="position:absolute;left:0;right:0;bottom:0;padding-bottom:clamp(20px,3vw,36px)">
+<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:22px;flex-wrap:wrap">
+<div><p class="m" style="margin:0 0 10px;color:var(--mute)">Accutizzm5000 · Original Berlin-Akut</p><h2 class="x" style="font-size:clamp(24px,3vw,46px)">No hype. Straight letters.</h2></div>
+<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+<button class="ib" onClick="{{replayTag}}" aria-label="Tag nochmal sprühen, mit Ton">↻ Nochmal · mit Ton</button>
+<a class="btn" href="#shop">Werke kaufen <span class="ar">→</span></a>
+<button class="btn o" onClick="{{toggleSound}}">{{heroSoundLabel}}</button>
+</div>
+</div>
+</div>
+</section>
+
+<!-- TICKER -->
+<div style="border-block:1px solid var(--line);overflow:hidden;background:var(--bg)" aria-label="Graffiti. Rap. Berlin.">
+<sc-for list="{{marqRows}}" as="mq" hint-placeholder-count="1">
+<div class="marq" aria-hidden="true"><div style="display:flex;align-items:center;gap:40px;padding:12px 22px;white-space:nowrap" class="m"><span>Graffiti</span><span class="part p-cross" style="display:inline-block;height:18px;color:var(--acc)" aria-hidden="true"></span><span>Rap</span><span class="part p-cross" style="display:inline-block;height:18px;color:var(--acc)" aria-hidden="true"></span><span>Blackbook</span><span class="part p-cross" style="display:inline-block;height:18px;color:var(--acc)" aria-hidden="true"></span><span>Walls</span><span class="part p-cross" style="display:inline-block;height:18px;color:var(--acc)" aria-hidden="true"></span><span>Tapes</span><span class="part p-cross" style="display:inline-block;height:18px;color:var(--acc)" aria-hidden="true"></span><span>Berlin</span><span class="part p-cross" style="display:inline-block;height:18px;color:var(--acc)" aria-hidden="true"></span><span>[Stadt, USA]</span><span class="part p-cross" style="display:inline-block;height:18px;color:var(--acc)" aria-hidden="true"></span><span>Return to Zero</span><span class="part p-cross" style="display:inline-block;height:18px;color:var(--acc)" aria-hidden="true"></span></div><div style="display:flex;align-items:center;gap:40px;padding:12px 22px;white-space:nowrap" class="m"><span>Graffiti</span><span class="part p-cross" style="display:inline-block;height:18px;color:var(--acc)" aria-hidden="true"></span><span>Rap</span><span class="part p-cross" style="display:inline-block;height:18px;color:var(--acc)" aria-hidden="true"></span><span>Blackbook</span><span class="part p-cross" style="display:inline-block;height:18px;color:var(--acc)" aria-hidden="true"></span><span>Walls</span><span class="part p-cross" style="display:inline-block;height:18px;color:var(--acc)" aria-hidden="true"></span><span>Tapes</span><span class="part p-cross" style="display:inline-block;height:18px;color:var(--acc)" aria-hidden="true"></span><span>Berlin</span><span class="part p-cross" style="display:inline-block;height:18px;color:var(--acc)" aria-hidden="true"></span><span>[Stadt, USA]</span><span class="part p-cross" style="display:inline-block;height:18px;color:var(--acc)" aria-hidden="true"></span><span>Return to Zero</span><span class="part p-cross" style="display:inline-block;height:18px;color:var(--acc)" aria-hidden="true"></span></div></div>
+</sc-for>
+</div>
+
+<!-- WAND: zentrale Navigation, jede Scherbe ein Bereich -->
+<section id="wand" style="padding:clamp(60px,7vw,110px) 0 0">
+<div class="wrap"><div class="lbl"><span class="m"><span class="part p-cross" style="" aria-hidden="true"></span><b>00</b> Wand</span><span class="m">Klick eine Scherbe</span></div></div>
+<div style="max-width:1600px;margin:0 auto;border-block:1px solid var(--line)">
+<svg class="wallnav wn-d" viewBox="0 0 1400 820" role="navigation" aria-label="Wand-Navigation">
+<defs>
+<clipPath id="wac0"><polygon points="715.9,327.0 638.2,257.3 -51.2,-1675.7 1059.9,-2003.0 2029.1,-1368.5 813.8,283.1"></polygon></clipPath>
+<clipPath id="wac1"><polygon points="801.1,394.6 824.5,291.3 2151.9,-1271.1 2991.0,-472.5 2926.1,684.1 886.4,455.6"></polygon></clipPath>
+<clipPath id="wac2"><polygon points="785.2,502.1 884.6,468.6 2903.2,839.2 2631.0,1965.1 1597.0,2487.2 771.0,607.0"></polygon></clipPath>
+<clipPath id="wac3"><polygon points="684.1,542.2 768.1,611.9 1451.2,2544.9 340.1,2872.2 -629.1,2237.7 588.7,586.1"></polygon></clipPath>
+<clipPath id="wac4"><polygon points="598.9,474.6 574.2,577.9 -751.9,2140.3 -1591.0,1341.7 -1526.1,185.1 513.2,413.6"></polygon></clipPath>
+<clipPath id="wac5"><polygon points="614.8,367.1 515.8,400.6 -1503.2,30.0 -1231.0,-1095.9 -197.0,-1618.0 620.7,262.2"></polygon></clipPath>
+</defs>
+<rect width="1400" height="820" fill="#0a0a0c"></rect>
+<a class="sh" href="#manifest" aria-label="Manifest" style="--dx:2.3px;--dy:-15.8px"><g class="mv"><g clip-path="url(#wac0)"><image href="./work_bw.jpg" x="546.4" y="0.0" width="475.7" height="327.0" preserveAspectRatio="xMidYMid slice"></image><rect class="dim" width="1400" height="820"></rect></g><polygon class="edge" points="715.9,327.0 638.2,257.3 -51.2,-1675.7 1059.9,-2003.0 2029.1,-1368.5 813.8,283.1"></polygon><text class="no" x="747.9" y="56.2" text-anchor="middle" font-size="16.7">01</text><text class="lab" x="747.9" y="110.5" text-anchor="middle" font-size="69.7">Manifest</text></g></a>
+<a class="sh" href="#work" aria-label="Work" style="--dx:14.9px;--dy:-5.9px"><g class="mv"><g clip-path="url(#wac1)"><image href="./work_wild.jpg" x="801.1" y="0.0" width="598.9" height="513.1" preserveAspectRatio="xMidYMid slice"></image><rect class="dim" width="1400" height="820"></rect></g><polygon class="edge" points="801.1,394.6 824.5,291.3 2151.9,-1271.1 2991.0,-472.5 2926.1,684.1 886.4,455.6"></polygon><text class="no" x="1004.6" y="259.6" text-anchor="middle" font-size="16.7">02</text><text class="lab" x="1004.6" y="314.0" text-anchor="middle" font-size="69.7">Work</text></g></a>
+<a class="sh" href="#story" aria-label="Story" style="--dx:12.5px;--dy:9.9px"><g class="mv"><g clip-path="url(#wac2)"><image href="./work_arch.jpg" x="771.0" y="468.6" width="629.0" height="351.4" preserveAspectRatio="xMidYMid slice"></image><rect class="dim" width="1400" height="820"></rect></g><polygon class="edge" points="785.2,502.1 884.6,468.6 2903.2,839.2 2631.0,1965.1 1597.0,2487.2 771.0,607.0"></polygon><text class="no" x="956.7" y="583.7" text-anchor="middle" font-size="16.7">03</text><text class="lab" x="956.7" y="638.1" text-anchor="middle" font-size="69.7">Story</text></g></a>
+<a class="sh" href="#shop" aria-label="Shop" style="--dx:-2.3px;--dy:15.8px"><g class="mv"><g clip-path="url(#wac3)"><image href="./work_explosion.jpg" x="416.2" y="542.2" width="425.5" height="277.8" preserveAspectRatio="xMidYMid slice"></image><rect class="dim" width="1400" height="820"></rect></g><polygon class="edge" points="684.1,542.2 768.1,611.9 1451.2,2544.9 340.1,2872.2 -629.1,2237.7 588.7,586.1"></polygon><text class="no" x="652.1" y="683.6" text-anchor="middle" font-size="16.7">04</text><text class="lab" x="652.1" y="738.0" text-anchor="middle" font-size="69.7">Shop</text></g></a>
+<a class="sh" href="#sound" aria-label="Sound" style="--dx:-14.9px;--dy:5.9px"><g class="mv"><g clip-path="url(#wac4)"><image href="./work_neon.jpg" x="0.0" y="356.1" width="598.9" height="463.9" preserveAspectRatio="xMidYMid slice"></image><rect class="dim" width="1400" height="820"></rect></g><polygon class="edge" points="598.9,474.6 574.2,577.9 -751.9,2140.3 -1591.0,1341.7 -1526.1,185.1 513.2,413.6"></polygon><text class="no" x="395.4" y="500.8" text-anchor="middle" font-size="16.7">05</text><text class="lab" x="395.4" y="555.2" text-anchor="middle" font-size="69.7">Sound</text></g></a>
+<a class="sh" href="#kontakt" aria-label="Kontakt" style="--dx:-12.5px;--dy:-9.9px"><g class="mv"><g clip-path="url(#wac5)"><image href="./work_sun.jpg" x="0.0" y="0.0" width="620.7" height="400.6" preserveAspectRatio="xMidYMid slice"></image><rect class="dim" width="1400" height="820"></rect></g><polygon class="edge" points="614.8,367.1 515.8,400.6 -1503.2,30.0 -1231.0,-1095.9 -197.0,-1618.0 620.7,262.2"></polygon><text class="no" x="443.3" y="176.8" text-anchor="middle" font-size="16.7">06</text><text class="lab" x="443.3" y="231.1" text-anchor="middle" font-size="69.7">Kontakt</text></g></a>
+<polygon class="spl" points="636.7,276.5 589.2,171.6 551.2,62.8 596.8,168.5" fill="#ffe600"></polygon>
+<polygon class="spl" points="787.2,310.2 871.5,180.8 964.6,57.5 878.5,185.7" fill="#e8231f"></polygon>
+<polygon class="spl" points="885.0,468.0 949.8,475.6 1013.2,491.1 948.7,481.9" fill="#1f4fd8"></polygon>
+<polygon class="spl" points="747.1,558.5 804.0,696.5 853.0,837.6 797.6,698.9" fill="#ff2d95"></polygon>
+<polygon class="spl" points="580.8,596.3 497.1,720.1 403.5,836.7 489.2,714.3" fill="#19e3ff"></polygon>
+<polygon class="spl" points="531.2,414.0 404.1,409.3 279.1,383.3 406.0,392.3" fill="#ff7a1a"></polygon>
+<polygon class="spl" points="627.6,269.2 552.4,127.5 499.2,-24.3 570.1,119.6" fill="#c6ff3a"></polygon>
+<polygon class="spl" points="803.6,315.8 845.2,261.6 893.4,213.0 850.5,266.2" fill="#ffe600"></polygon>
+<polygon class="spl" points="852.6,450.5 970.8,459.2 1088.2,475.2 970.2,465.1" fill="#e8231f"></polygon>
+<polygon class="spl" points="766.0,576.0 808.1,649.7 837.7,729.6 798.0,654.5" fill="#1f4fd8"></polygon>
+<polygon class="spl" points="599.5,551.9 536.3,635.2 463.6,710.5 528.7,628.7" fill="#ff2d95"></polygon>
+<polygon class="spl" points="502.5,400.5 450.9,395.0 400.4,382.8 451.8,389.6" fill="#19e3ff"></polygon>
+<polygon class="spl" points="654.5,308.9 598.6,180.8 559.6,46.3 612.2,175.8" fill="#ff7a1a"></polygon>
+<polygon class="spl" points="781.0,329.0 810.2,282.7 847.4,242.4 816.5,287.5" fill="#c6ff3a"></polygon>
+<polygon class="spl" points="845.3,450.4 981.3,455.0 1115.6,479.8 979.7,471.1" fill="#ffe600"></polygon>
+<polygon class="spl" points="750.0,582.8 787.0,665.1 807.5,753.2 773.8,669.7" fill="#e8231f"></polygon>
+<polygon class="spl" points="612.7,544.0 535.3,654.9 444.3,755.3 524.5,646.4" fill="#1f4fd8"></polygon>
+<polygon class="spl" points="567.3,410.1 410.5,391.2 256.9,352.9 413.2,375.8" fill="#ff2d95"></polygon>
+<a class="core" href="#top" aria-label="Nach oben"><polygon points="843.4,434.6 789.8,471.8 812.8,547.4 741.6,535.1 700.0,585.7 658.3,535.2 588.6,546.0 610.8,471.6 549.6,434.6 613.3,398.7 598.9,333.5 664.3,348.4 700.0,272.6 742.2,332.7 802.9,331.7 784.4,399.7" fill="#0a0a0c" stroke="#e6e3fb" stroke-width="3" stroke-linejoin="miter"></polygon><image href="./logo_tag.png" x="553.6" y="351.4" width="292.7" height="166.4"></image></a>
+</svg>
+<svg class="wallnav wn-m" viewBox="0 0 600 900" role="navigation" aria-label="Wand-Navigation">
+<defs>
+<clipPath id="wbc0"><polygon points="311.6,398.3 252.5,347.3 -182.9,-879.6 531.4,-1090.0 1154.4,-682.1 379.4,366.2"></polygon></clipPath>
+<clipPath id="wbc1"><polygon points="374.0,447.7 390.2,372.1 1233.4,-619.5 1772.8,-106.1 1731.0,637.4 437.2,492.3"></polygon></clipPath>
+<clipPath id="wbc2"><polygon points="362.4,526.4 435.4,501.9 1716.3,737.1 1541.4,1460.9 876.6,1796.5 356.2,603.2"></polygon></clipPath>
+<clipPath id="wbc3"><polygon points="288.4,555.7 349.6,606.7 782.9,1833.6 68.6,2044.0 -554.4,1636.1 218.2,587.8"></polygon></clipPath>
+<clipPath id="wbc4"><polygon points="226.0,506.3 213.7,581.9 -633.4,1573.5 -1172.8,1060.1 -1131.0,316.6 163.1,461.7"></polygon></clipPath>
+<clipPath id="wbc5"><polygon points="237.6,427.6 164.0,452.1 -1116.3,216.9 -941.4,-506.9 -276.6,-842.5 241.8,350.8"></polygon></clipPath>
+</defs>
+<rect width="600" height="900" fill="#0a0a0c"></rect>
+<a class="sh" href="#manifest" aria-label="Manifest" style="--dx:2.3px;--dy:-15.8px"><g class="mv"><g clip-path="url(#wbc0)"><image href="./work_bw.jpg" x="129.2" y="0.0" width="470.8" height="398.3" preserveAspectRatio="xMidYMid slice"></image><rect class="dim" width="600" height="900"></rect></g><polygon class="edge" points="311.6,398.3 252.5,347.3 -182.9,-879.6 531.4,-1090.0 1154.4,-682.1 379.4,366.2"></polygon><text class="no" x="335.0" y="200.1" text-anchor="middle" font-size="12.2">01</text><text class="lab" x="335.0" y="239.9" text-anchor="middle" font-size="51.0">Manifest</text></g></a>
+<a class="sh" href="#work" aria-label="Work" style="--dx:14.9px;--dy:-5.9px"><g class="mv"><g clip-path="url(#wbc1)"><image href="./work_wild.jpg" x="374.0" y="125.4" width="226.0" height="385.2" preserveAspectRatio="xMidYMid slice"></image><rect class="dim" width="600" height="900"></rect></g><polygon class="edge" points="374.0,447.7 390.2,372.1 1233.4,-619.5 1772.8,-106.1 1731.0,637.4 437.2,492.3"></polygon><text class="no" x="522.9" y="349.0" text-anchor="middle" font-size="12.2">02</text><text class="lab" x="522.9" y="388.8" text-anchor="middle" font-size="51.0">Work</text></g></a>
+<a class="sh" href="#story" aria-label="Story" style="--dx:12.5px;--dy:9.9px"><g class="mv"><g clip-path="url(#wbc2)"><image href="./work_arch.jpg" x="356.2" y="501.9" width="243.8" height="398.1" preserveAspectRatio="xMidYMid slice"></image><rect class="dim" width="600" height="900"></rect></g><polygon class="edge" points="362.4,526.4 435.4,501.9 1716.3,737.1 1541.4,1460.9 876.6,1796.5 356.2,603.2"></polygon><text class="no" x="487.9" y="586.1" text-anchor="middle" font-size="12.2">03</text><text class="lab" x="487.9" y="625.9" text-anchor="middle" font-size="51.0">Story</text></g></a>
+<a class="sh" href="#shop" aria-label="Shop" style="--dx:-2.3px;--dy:15.8px"><g class="mv"><g clip-path="url(#wbc3)"><image href="./work_explosion.jpg" x="0.0" y="555.7" width="453.2" height="344.3" preserveAspectRatio="xMidYMid slice"></image><rect class="dim" width="600" height="900"></rect></g><polygon class="edge" points="288.4,555.7 349.6,606.7 782.9,1833.6 68.6,2044.0 -554.4,1636.1 218.2,587.8"></polygon><text class="no" x="265.0" y="674.3" text-anchor="middle" font-size="12.2">04</text><text class="lab" x="265.0" y="714.1" text-anchor="middle" font-size="51.0">Shop</text></g></a>
+<a class="sh" href="#sound" aria-label="Sound" style="--dx:-14.9px;--dy:5.9px"><g class="mv"><g clip-path="url(#wbc4)"><image href="./work_neon.jpg" x="0.0" y="443.4" width="226.0" height="388.6" preserveAspectRatio="xMidYMid slice"></image><rect class="dim" width="600" height="900"></rect></g><polygon class="edge" points="226.0,506.3 213.7,581.9 -633.4,1573.5 -1172.8,1060.1 -1131.0,316.6 163.1,461.7"></polygon><text class="no" x="77.1" y="525.5" text-anchor="middle" font-size="12.2">05</text><text class="lab" x="77.1" y="565.2" text-anchor="middle" font-size="51.0">Sound</text></g></a>
+<a class="sh" href="#kontakt" aria-label="Kontakt" style="--dx:-12.5px;--dy:-9.9px"><g class="mv"><g clip-path="url(#wbc5)"><image href="./work_sun.jpg" x="0.0" y="0.0" width="241.8" height="452.1" preserveAspectRatio="xMidYMid slice"></image><rect class="dim" width="600" height="900"></rect></g><polygon class="edge" points="237.6,427.6 164.0,452.1 -1116.3,216.9 -941.4,-506.9 -276.6,-842.5 241.8,350.8"></polygon><text class="no" x="112.1" y="288.3" text-anchor="middle" font-size="12.2">06</text><text class="lab" x="112.1" y="328.1" text-anchor="middle" font-size="51.0">Kontakt</text></g></a>
+<polygon class="spl" points="261.1,381.4 235.8,332.7 219.9,279.9 243.4,329.5" fill="#ffe600"></polygon>
+<polygon class="spl" points="380.0,379.2 418.4,321.2 467.7,271.9 427.1,328.2" fill="#e8231f"></polygon>
+<polygon class="spl" points="437.8,505.5 497.4,515.1 555.9,529.9 496.5,519.2" fill="#1f4fd8"></polygon>
+<polygon class="spl" points="345.9,579.9 391.5,674.0 431.1,770.8 386.7,676.1" fill="#ff2d95"></polygon>
+<polygon class="spl" points="223.5,581.5 188.0,638.8 144.0,690.1 181.3,633.9" fill="#19e3ff"></polygon>
+<polygon class="spl" points="201.2,461.8 148.2,455.8 95.9,445.7 148.7,452.5" fill="#ff7a1a"></polygon>
+<polygon class="spl" points="260.7,371.1 226.9,292.9 201.4,211.4 233.6,290.3" fill="#c6ff3a"></polygon>
+<polygon class="spl" points="384.7,368.8 439.6,291.5 501.6,219.7 445.3,296.0" fill="#ffe600"></polygon>
+<polygon class="spl" points="422.9,491.3 532.3,497.9 640.4,516.6 531.2,507.6" fill="#e8231f"></polygon>
+<polygon class="spl" points="350.3,615.0 369.5,656.9 381.7,701.3 363.9,658.9" fill="#1f4fd8"></polygon>
+<polygon class="spl" points="235.8,559.6 193.0,623.9 141.2,681.4 185.9,618.4" fill="#ff2d95"></polygon>
+<polygon class="spl" points="164.7,464.6 80.4,463.2 -2.9,449.3 81.3,453.2" fill="#19e3ff"></polygon>
+<polygon class="spl" points="256.9,351.9 224.8,272.1 200.9,189.4 231.3,269.8" fill="#ff7a1a"></polygon>
+<polygon class="spl" points="387.8,368.3 455.7,274.9 532.9,188.9 463.1,280.9" fill="#c6ff3a"></polygon>
+<polygon class="spl" points="399.0,491.3 493.6,499.3 586.9,518.4 492.4,508.2" fill="#ffe600"></polygon>
+<polygon class="spl" points="348.8,607.0 376.7,660.3 390.9,719.1 365.8,664.5" fill="#e8231f"></polygon>
+<polygon class="spl" points="240.2,554.7 198.5,616.9 148.9,673.1 192.2,612.1" fill="#1f4fd8"></polygon>
+<polygon class="spl" points="200.7,466.4 100.4,458.6 0.7,444.9 100.9,453.9" fill="#ff2d95"></polygon>
+<a class="core" href="#top" aria-label="Nach oben"><polygon points="405.8,477.0 364.4,503.7 379.0,556.0 330.2,549.9 300.0,581.7 272.2,544.2 218.4,558.6 226.9,507.3 178.5,477.0 227.2,446.8 222.8,399.8 272.4,410.3 300.0,366.0 330.3,403.9 388.2,388.8 363.1,450.9" fill="#0a0a0c" stroke="#e6e3fb" stroke-width="3" stroke-linejoin="miter"></polygon><image href="./logo_tag.png" x="192.9" y="416.1" width="214.2" height="121.7"></image></a>
+</svg>
+</div>
+</section>
+
+<!-- MANIFEST -->
+<section id="manifest" style="padding:clamp(90px,11vw,170px) 0 clamp(40px,5vw,70px)">
+<div class="wrap">
+<div class="lbl"><span class="m"><span class="part p-cross" style="" aria-hidden="true"></span><b>01</b> Manifest</span><span class="m">aus der Bio</span></div>
+<div>
+<div class="mline"><span class="m" style="color:var(--mute)">01</span><span class="c">Original Berlin-Akut</span><span class="part p-speed spray" data-spray="" style="height:clamp(26px,3vw,44px)" aria-hidden="true"></span></div>
+<div class="mline"><span class="m" style="color:var(--mute)">02</span><span class="c">No hype straight letters</span></div>
+<div class="mline"><span class="m" style="color:var(--mute)">03</span><span class="c">Return to zero</span><span class="part p-arrow spray" data-spray="" style="height:clamp(30px,3.4vw,50px)" aria-hidden="true"></span></div>
+<div class="mline"><span class="m" style="color:var(--mute)">04</span><span class="c">Ultramagnetix</span></div>
+<div class="mline"><span class="m" style="color:var(--mute)">05</span><span class="c">Style is the answer!!!</span><span class="part p-cross spray" data-spray="" style="height:clamp(30px,3.4vw,50px);color:var(--acc)" aria-hidden="true"></span></div>
+</div>
+</div>
+</section>
+
+<div class="divider"><span class="part p-swoosh spray" data-spray="" style="height:100%" aria-hidden="true"></span></div>
+
+<!-- WORK -->
+<section id="work" style="padding:clamp(40px,5vw,70px) 0 clamp(90px,10vw,150px)">
+<div class="wrap">
+<div class="lbl"><span class="m"><span class="part p-cross" style="" aria-hidden="true"></span><b>02</b> Work</span><span class="m">Auswahl · Leinwand, Papier, Digital, Wand</span></div>
+<div class="g">
+<figure class="tile w-a"><img src="./work_wild.jpg" alt="ACUT: Wildstyle" loading="lazy"><figcaption><span class="c" style="font-size:28px">Wildstyle</span><span class="m" style="color:var(--mute)">[Titel · Jahr]</span></figcaption></figure>
+<figure class="tile w-b"><img src="./work_explosion.jpg" alt="ACUT: Explosion" loading="lazy"><figcaption><span class="c" style="font-size:28px">Explosion</span><span class="m" style="color:var(--mute)">[Titel · Jahr]</span></figcaption></figure>
+<figure class="tile w-b"><img src="./work_bw.jpg" alt="ACUT: Black &amp; White" loading="lazy"><figcaption><span class="c" style="font-size:28px">Black &amp; White</span><span class="m" style="color:var(--mute)">Return to Zero</span></figcaption></figure>
+<figure class="tile w-s"><img src="./work_shards.jpg" alt="ACUT: Shards" loading="lazy"><figcaption><span class="c" style="font-size:28px">Shards</span><span class="m" style="color:var(--mute)">[Titel · Jahr]</span></figcaption></figure>
+<figure class="tile w-s"><img src="./work_arch.jpg" alt="ACUT: Architektur" loading="lazy"><figcaption><span class="c" style="font-size:28px">Architektur</span><span class="m" style="color:var(--mute)">[Titel · Jahr]</span></figcaption></figure>
+<figure class="tile w-s"><img src="./work_sun.jpg" alt="ACUT: Sunrise" loading="lazy"><figcaption><span class="c" style="font-size:28px">Sunrise</span><span class="m" style="color:var(--mute)">Marker · Papier</span></figcaption></figure>
+<figure class="tile w-s"><img src="./work_neon.jpg" alt="ACUT: Neon" loading="lazy"><figcaption><span class="c" style="font-size:28px">Neon</span><span class="m" style="color:var(--mute)">Marker · Papier</span></figcaption></figure>
+</div>
+</div>
+</section>
+
+<!-- STORY -->
+<section id="story" style="background:var(--bg2);border-block:1px solid var(--line);padding:clamp(90px,10vw,150px) 0;position:relative;overflow:hidden">
+<div style="position:absolute;right:-4%;bottom:-8%;width:min(64vw,900px);opacity:.07" aria-hidden="true"><span class="part p-tag" style="width:100%" aria-hidden="true"></span></div>
+<div class="wrap" style="position:relative">
+<div class="lbl"><span class="m"><span class="part p-cross" style="" aria-hidden="true"></span><b>03</b> Story</span><span class="m">[Stadt, USA] → Berlin</span></div>
+<div class="g" style="align-items:start">
+<div class="c4" style="grid-column:1/-1;margin-bottom:24px">
+<figure style="margin:0"><img src="./story_wall.jpg" alt="ACUT vor einem seiner Pieces" style="display:block;width:100%;aspect-ratio:544/625;object-fit:cover;border:1px solid var(--line)"><figcaption class="m" style="margin-top:10px;color:var(--mute)">ACUT vor der Wand · [Ort · Jahr]</figcaption></figure>
+</div>
+<div class="c8" style="grid-column:1/-1">
+<div style="display:flex;align-items:flex-start;gap:clamp(14px,2vw,28px)">
+<h2 class="x" style="font-size:clamp(40px,6vw,92px)">Gelernt drüben.<br><span style="color:var(--mute)">Zuhause hier.</span></h2>
+<span class="part p-zig spray" data-spray="" style="height:clamp(80px,10vw,150px);flex:none;color:var(--acc)" aria-hidden="true"></span>
+</div>
+<p style="margin:clamp(24px,3vw,40px) 0 0;font-size:clamp(17px,1.4vw,20px);line-height:1.6;max-width:52ch;color:#c9c8c2">Spraydose und Mic, seit [Jahr]. Die Jahre in [Stadt] haben die Buchstaben geprägt: Walls, Trains, Cyphers, Blackbooks bis spät in die Nacht. Zurück in Berlin wurde daraus AcutStyle: gerade, scharf, kein Hype.</p>
+<div style="margin-top:clamp(30px,4vw,54px)">
+<div class="yr"><span class="m" style="color:var(--acc)">[19xx]</span><span>Erste Tags in Berlin. Blackbook statt Schulheft.</span></div>
+<div class="yr"><span class="m" style="color:var(--acc)">[19xx–20xx]</span><span>[Stadt], USA: Walls, Crews, erste Tapes.</span></div>
+<div class="yr"><span class="m" style="color:var(--acc)">[20xx]</span><span>Zurück in Berlin. Fassaden, Aufträge, eigener Sound.</span></div>
+<div class="yr" style="border-bottom:1px solid var(--line)"><span class="m" style="color:var(--acc)">Heute</span><span>Walls, Originale, Prints und Tracks, direkt vom Künstler.</span></div>
+</div>
+<p class="m" style="margin:18px 0 0;color:var(--mute)">Jahre, Städte und Crews hier eintragen. Alles in [ ] ist Platzhalter.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- SHOP -->
+<section id="shop" style="padding:clamp(90px,10vw,150px) 0">
+<div class="wrap">
+<div class="lbl"><span class="m"><span class="part p-cross" style="" aria-hidden="true"></span><b>04</b> Shop</span><span class="m">Signiert · nummeriert · mit Zertifikat</span></div>
+<div class="g" style="align-items:end;margin-bottom:clamp(40px,5vw,70px)">
+<div class="c7" style="grid-column:1/-1">
+<h2 class="x" style="font-size:clamp(40px,5.8vw,92px)">Direkt vom<br>Künstler.</h2>
+<div style="width:min(100%,560px);margin-top:10px"><span class="part p-swoosh spray" data-spray="" style="width:100%;color:var(--acc)" aria-hidden="true"></span></div>
+</div>
+<div class="c5" style="grid-column:1/-1">
+<p class="m" style="margin:0 0 12px;color:var(--acc)">Nächster Drop · [Datum]</p>
+<p style="margin:0 0 18px;font-size:16px;line-height:1.55;color:#c9c8c2">Limitierte Stücke gehen zuerst an die Liste, 24 h vor allen anderen. Gefragte Arbeiten werden verlost.</p>
+<sc-if value="{{notSubscribed}}" hint-placeholder-val="{{ true }}">
+<form onSubmit="{{subscribe}}" style="display:flex;gap:10px;flex-wrap:wrap" novalidate="">
+<label class="sr" for="drop-mail">E-Mail für die Drop-Liste</label>
+<input id="drop-mail" class="field {{emailCls}}" type="email" inputmode="email" autocomplete="email" placeholder="deine@mail.de" value="{{emailValue}}" onInput="{{onEmail}}">
+<button class="btn" type="submit">Auf die Liste</button>
+</form>
+<p class="m" style="margin:10px 0 0;color:var(--mute)">{{emailHint}}</p>
+</sc-if>
+<sc-if value="{{subscribed}}" hint-placeholder-val="{{ false }}">
+<p class="c" style="font-size:36px;color:var(--acc)">Du bist auf der Liste.</p>
+<p class="m" style="margin:8px 0 0;color:var(--mute)">[Mail-Dienst anbinden: Eintrag wird noch nicht gespeichert]</p>
+</sc-if>
+</div>
+</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:clamp(14px,1.8vw,24px)">
+<article class="card"><div class="art"><img src="./work_bw.jpg" alt="Open-Edition-Print: Black &amp; White" loading="lazy"></div><div style="padding:22px;display:flex;flex-direction:column;gap:12px;flex:1"><span class="tier">Open Edition · Einstieg</span><h3 class="c" style="font-size:38px">[Werktitel]</h3><p style="margin:0;font-size:15px;line-height:1.5;color:var(--mute)">Fine-Art-Print · [Format] · signiert</p><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:auto;padding-top:16px"><span class="c" style="font-size:28px">ab [€]</span><button class="btn sm" onClick="{{addA3}}">In den Korb</button></div></div></article>
+<article class="card"><div class="art"><img src="./work_wild.jpg" alt="Limited Print: Wildstyle" loading="lazy"></div><div style="padding:22px;display:flex;flex-direction:column;gap:12px;flex:1"><span class="tier hot"><span class="part p-speed2" style="display:inline-block;height:14px;vertical-align:-2px;margin-right:8px;color:var(--acc)" aria-hidden="true"></span>Limited · /50</span><h3 class="c" style="font-size:38px">[Werktitel]</h3><p style="margin:0;font-size:15px;line-height:1.5;color:var(--mute)">Fine-Art-Print · [Format] · handnummeriert · Echtheitszertifikat</p><div><div class="meter" aria-hidden="true"><i style="width:34%"></i></div><p class="m" style="margin:8px 0 0;color:var(--fg)">[17] / [50] übrig</p></div><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:auto;padding-top:16px"><span class="c" style="font-size:28px">[€]</span><button class="btn sm" onClick="{{addA2}}">In den Korb</button></div></div></article>
+<article class="card"><div class="art"><img src="./work_arch.jpg" alt="Original: Architektur" loading="lazy"></div><div style="padding:22px;display:flex;flex-direction:column;gap:12px;flex:1"><span class="tier">Original · 1/1</span><h3 class="c" style="font-size:38px">[Werktitel]</h3><p style="margin:0;font-size:15px;line-height:1.5;color:var(--mute)">Spraydose auf Leinwand · [Maße] · Seriennummer + Zertifikat</p><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:auto;padding-top:16px"><span class="c" style="font-size:28px">[€]</span><button class="btn sm o" onClick="{{addA1}}">Anfragen</button></div></div></article>
+</div>
+</div>
+</section>
+
+<!-- SOUND -->
+<section id="sound" style="background:var(--bg2);border-block:1px solid var(--line);padding:clamp(90px,10vw,150px) 0">
+<div class="wrap">
+<div class="lbl"><span class="m"><span class="part p-cross" style="" aria-hidden="true"></span><b>05</b> Sound</span><span class="m">Rap · Beats · Tapes</span></div>
+<div class="g" style="align-items:end;margin-bottom:clamp(36px,4vw,60px)">
+<div class="c7" style="grid-column:1/-1;display:flex;align-items:flex-end;gap:clamp(12px,2vw,24px)">
+<h2 class="x" style="font-size:clamp(40px,5.8vw,92px)">Mic in der<br>anderen Hand.</h2>
+<span class="part p-speed2 spray" data-spray="" style="height:clamp(60px,7vw,110px);flex:none;color:var(--acc)" aria-hidden="true"></span>
+</div>
+<div class="c5" style="grid-column:1/-1;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:center;gap:16px">
+<button class="pb" onClick="{{toggleSound}}" aria-label="Demo-Beat abspielen oder pausieren" style="width:64px;height:64px;min-width:64px">
+<sc-if value="{{playing}}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="3" width="4" height="14" fill="currentColor"></rect><rect x="12" y="3" width="4" height="14" fill="currentColor"></rect></svg></sc-if>
+<sc-if value="{{notPlaying}}" hint-placeholder-val="{{ true }}"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><polygon points="5,3 17,10 5,17" fill="currentColor"></polygon></svg></sc-if>
+</button>
+<div><p class="m" style="margin:0;color:var(--fg)">Demo-Beat · live erzeugt</p><p class="m" style="margin:6px 0 0;color:var(--mute)">{{bpmLabel}}</p></div>
+</div>
+<div class="bars" aria-hidden="true"><div class="bar" style="--i:0"></div><div class="bar" style="--i:1"></div><div class="bar" style="--i:2"></div><div class="bar" style="--i:3"></div><div class="bar" style="--i:4"></div><div class="bar" style="--i:5"></div><div class="bar" style="--i:6"></div><div class="bar" style="--i:7"></div><div class="bar" style="--i:8"></div><div class="bar" style="--i:9"></div><div class="bar" style="--i:10"></div><div class="bar" style="--i:11"></div><div class="bar" style="--i:12"></div><div class="bar" style="--i:13"></div><div class="bar" style="--i:14"></div><div class="bar" style="--i:15"></div><div class="bar" style="--i:16"></div><div class="bar" style="--i:17"></div><div class="bar" style="--i:18"></div><div class="bar" style="--i:19"></div><div class="bar" style="--i:20"></div><div class="bar" style="--i:21"></div><div class="bar" style="--i:22"></div><div class="bar" style="--i:23"></div><div class="bar" style="--i:24"></div><div class="bar" style="--i:25"></div><div class="bar" style="--i:26"></div><div class="bar" style="--i:27"></div><div class="bar" style="--i:28"></div><div class="bar" style="--i:29"></div><div class="bar" style="--i:30"></div><div class="bar" style="--i:31"></div><div class="bar" style="--i:32"></div><div class="bar" style="--i:33"></div><div class="bar" style="--i:34"></div><div class="bar" style="--i:35"></div><div class="bar" style="--i:36"></div><div class="bar" style="--i:37"></div><div class="bar" style="--i:38"></div><div class="bar" style="--i:39"></div><div class="bar" style="--i:40"></div><div class="bar" style="--i:41"></div><div class="bar" style="--i:42"></div><div class="bar" style="--i:43"></div><div class="bar" style="--i:44"></div><div class="bar" style="--i:45"></div><div class="bar" style="--i:46"></div><div class="bar" style="--i:47"></div></div>
+</div>
+</div>
+<div>
+<sc-for list="{{tracks}}" as="t" hint-placeholder-count="3">
+<div class="trk {{t.cls}}">
+<button class="pb" onClick="{{t.play}}" aria-label="{{t.aria}}"><span class="m" style="font-size:10px;letter-spacing:.08em">{{t.icon}}</span></button>
+<span class="m hide-s" style="color:var(--mute)">ACUT-0{{t.n}}</span>
+<div><div class="c" style="font-size:clamp(28px,3.2vw,44px)">[Tracktitel]</div><div class="m" style="margin-top:6px;color:var(--mute)">{{t.bpm}} BPM · [0:00] · WAV / MP3</div></div>
+<span class="c hide-s" style="font-size:24px">ab [€]</span>
+<button class="btn sm o" onClick="{{t.add}}">Kaufen</button>
+</div>
+</sc-for>
+</div>
+<p class="m" style="margin:18px 0 0;color:var(--mute)">Echte Tracks (Vorschau + Download) hier einbinden.</p>
+</div>
+</section>
+
+<!-- KONTAKT -->
+<section id="kontakt" style="padding:clamp(100px,12vw,190px) 0 clamp(80px,9vw,140px);position:relative;overflow:hidden">
+<div style="position:absolute;right:2%;top:calc(clamp(100px,12vw,190px) + 80px);width:min(32vw,460px)" aria-hidden="true"><span class="part p-tag spray" data-spray="" style="width:100%;color:var(--paint)" aria-hidden="true"></span></div>
+<div class="wrap" style="position:relative">
+<div class="lbl"><span class="m"><span class="part p-cross" style="" aria-hidden="true"></span><b>06</b> Kontakt</span><span class="m">Walls · Aufträge · Features</span></div>
+<h2 class="x" style="font-size:clamp(52px,8.4vw,140px);position:relative;z-index:1">Wall?<br>Auftrag?<br>Feature?</h2>
+<div class="g" style="margin-top:clamp(40px,5vw,80px);align-items:start;position:relative;z-index:1">
+<div class="c6a" style="grid-column:1/-1">
+<div class="yr"><span class="m" style="color:var(--acc)">01</span><span>Wand, Maße und Idee schicken. Ein Foto reicht.</span></div>
+<div class="yr"><span class="m" style="color:var(--acc)">02</span><span>Skizze und festes Angebot. Keine Agentur dazwischen.</span></div>
+<div class="yr" style="border-bottom:1px solid var(--line)"><span class="m" style="color:var(--acc)">03</span><span>Umsetzung vor Ort, dokumentiert.</span></div>
+</div>
+<div class="c6b" style="grid-column:1/-1;display:flex;flex-direction:column;gap:16px;align-items:flex-start">
+<a class="btn" href="https://www.instagram.com/acccut_5000/">Instagram @acccut_5000 <span class="ar">→</span></a>
+<p class="m" style="margin:6px 0 0;color:var(--mute)">Mail</p>
+<p class="c" style="margin:0;font-size:clamp(28px,3vw,40px)">[E-Mail-Adresse]</p>
+</div>
+</div>
+</div>
+</section>
+
+<footer style="border-top:1px solid var(--line);padding:30px 0 34px">
+<div class="wrap" style="display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap">
+<div style="display:flex;align-items:center;gap:16px"><span class="part p-tag" style="height:34px" aria-hidden="true"></span><span class="m" style="color:var(--mute)">Berlin · Style is the answer</span></div>
+<nav aria-label="Rechtliches" style="display:flex;gap:6px;flex-wrap:wrap"><a class="nl" href="#kontakt">Impressum [verlinken]</a><a class="nl" href="#kontakt">Datenschutz [verlinken]</a><a class="nl" href="#top">Nach oben ↑</a></nav>
+</div>
+</footer>
+
+</div>
+</x-dc>
+
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#ff2d95","options":["#ff2d95","#19e3ff","#ffe14a","#ecebe6"]},"$preview":{"width":1440,"height":8000}}'>
+const TRACKS = [
+  { n: '01', bpm: 88, root: 43.65 },
+  { n: '02', bpm: 94, root: 49.0 },
+  { n: '03', bpm: 82, root: 36.71 }
+];
+const CART_ITEMS = {
+  a1: { kind: 'Original · Unikat', title: '[Werktitel]' },
+  a2: { kind: 'Limited Print', title: '[Werktitel]' },
+  a3: { kind: 'Open Edition', title: '[Werktitel]' },
+  t1: { kind: 'Track 01', title: '[Tracktitel]' },
+  t2: { kind: 'Track 02', title: '[Tracktitel]' },
+  t3: { kind: 'Track 03', title: '[Tracktitel]' }
+};
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { playing: false, track: 0, cart: [], cartOpen: false, noGL: false, email: '', subscribed: false, emailErr: false, menuOpen: false };
+    this._ctx = null;
+    this._timer = null;
+    this._hero = null;
+    this._burst = null;
+  }
+
+  componentDidMount() { this._tries = 0; this._init(); }
+  componentWillUnmount() {
+    this._stop();
+    clearTimeout(this._retry);
+    try { if (this._hero) this._hero.dispose(); } catch (e) {}
+    (this._ros || []).forEach((r) => r.disconnect());
+    if (this._io) this._io.disconnect();
+    window.removeEventListener('hashchange', this._onHash); window.removeEventListener('keydown', this._onKey); document.removeEventListener('click', this._onDocClick);
+    if (this._unlock) { window.removeEventListener('pointerdown', this._unlock); window.removeEventListener('keydown', this._unlock); }
+    this._hero = null;
+  }
+
+  _init() {
+    const hc = document.getElementById('heroWall');
+    if (!hc || !window.AcutIntro || !window.ACUT_TAG) {
+      if (this._tries++ < 80) this._retry = setTimeout(() => this._init(), 120);
+      return;
+    }
+    if (this._inited) return;
+    this._inited = true;
+    // hero: his tag gets sprayed on a Berlin wall; replays via logo or button
+    let calm = false;
+    try { calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+    try { this._hero = window.AcutIntro.mount(hc, calm ? { shake: 0, dur: 0.01, hold: 0 } : {}); } catch (e) { console.error(e); }
+    // menu closes when a shard is chosen (hash changes / click) or on Escape
+    this._onHash = () => { if (this.state.menuOpen) this.setState({ menuOpen: false }); };
+    this._onKey = (e) => { if (e.key === 'Escape' && this.state.menuOpen) this.setState({ menuOpen: false }); };
+    this._onDocClick = (e) => { const a = e.target && e.target.closest && e.target.closest('.menu a'); if (a) setTimeout(() => this.setState({ menuOpen: false }), 0); };
+    window.addEventListener('hashchange', this._onHash); window.addEventListener('keydown', this._onKey); document.addEventListener('click', this._onDocClick);
+    // browsers only allow sound after a click: the first click/tap anywhere unlocks the spray sound
+    this._unlock = () => { try { window.AcutIntro.unlockAudio(); } catch (e) {} window.removeEventListener('pointerdown', this._unlock); window.removeEventListener('keydown', this._unlock); };
+    window.addEventListener('pointerdown', this._unlock); window.addEventListener('keydown', this._unlock);
+    // tag parts spray in when scrolled into view
+    const els = document.querySelectorAll('[data-spray]');
+    if (window.IntersectionObserver && !calm) {
+      this._io = new IntersectionObserver((ents) => ents.forEach((en) => { if (en.isIntersecting) { en.target.setAttribute('data-in', ''); this._io.unobserve(en.target); } }), { threshold: 0.3 });
+      els.forEach((el) => this._io.observe(el));
+    } else els.forEach((el) => el.setAttribute('data-in', ''));
+    // artwork placeholders
+    this._ros = [];
+    document.querySelectorAll('canvas[data-piece]').forEach((c) => {
+      const paint = () => {
+        const [word, scheme, seed, bg] = c.getAttribute('data-piece').split('|');
+        const r = c.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const W = Math.max(200, Math.round(r.width)), H = Math.max(150, Math.round(r.height));
+        c.width = W * dpr; c.height = H * dpr;
+        const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (bg === 'paper') { g.fillStyle = '#ecebe6'; g.fillRect(0, 0, W, H); }
+        else window.AcutPiece.wall(g, W, H, +seed || 3, bg === 'warm' ? [40, 30, 28] : [26, 27, 32]);
+        window.AcutPiece.draw(g, W, H, { word, scheme, seed: +seed || 3, scale: 0.8, hscale: 0.6, bolts: scheme === 'ink' ? 0 : 2 });
+      };
+      paint();
+      if (window.ResizeObserver) { let w0 = 0; const ro = new ResizeObserver(() => { const w = Math.round(c.getBoundingClientRect().width); if (Math.abs(w - w0) > 8) { w0 = w; paint(); } }); ro.observe(c); this._ros.push(ro); }
+    });
+  }
+  _replay() {
+    if (this._hero && this._hero.replay) this._hero.replay(true);
+  }
+
+  /* ---------- audio engine: dark boom-bap beat synthesised live ---------- */
+  _noise(ctx) {
+    const len = ctx.sampleRate;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    return buf;
+  }
+  _start(idx) {
+    this._stop();
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!this._ctx) this._ctx = new AC();
+    const ctx = this._ctx;
+    if (ctx.resume) ctx.resume();
+    this._noiseBuf = this._noiseBuf || this._noise(ctx);
+    const comp = ctx.createDynamicsCompressor();
+    const master = ctx.createGain();
+    master.gain.value = 0.8;
+    master.connect(comp);
+    comp.connect(ctx.destination);
+    this._master = master;
+    this._comp = comp;
+    this._tr = TRACKS[idx];
+    this._step = 0;
+    this._next = ctx.currentTime + 0.08;
+    this._timer = setInterval(() => this._sched(), 25);
+  }
+  _stop() {
+    if (this._timer) { clearInterval(this._timer); this._timer = null; }
+    if (this._master && this._ctx) {
+      const m = this._master, c = this._comp, t = this._ctx.currentTime;
+      m.gain.cancelScheduledValues(t);
+      m.gain.setTargetAtTime(0, t, 0.04);
+      setTimeout(() => { try { m.disconnect(); c.disconnect(); } catch (e) {} }, 400);
+    }
+    this._master = null;
+  }
+  _sched() {
+    const ctx = this._ctx;
+    if (!ctx || !this._master) return;
+    const spb = 60 / this._tr.bpm / 4;
+    while (this._next < ctx.currentTime + 0.14) {
+      const s = this._step % 32;
+      const swing = (s % 2) ? spb * 0.13 : 0;
+      this._hit(s, this._next + swing, spb);
+      this._next += spb;
+      this._step++;
+    }
+  }
+  _env(t, a, d, peak) {
+    const g = this._ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + a);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+    g.connect(this._master);
+    return g;
+  }
+  _hit(s, t, spb) {
+    const ctx = this._ctx, bar = s < 16 ? 0 : 1, k = s % 16;
+    const kicks = bar === 0 ? [0, 6, 10] : [0, 5, 10, 14];
+    if (kicks.indexOf(k) > -1) {
+      const o = ctx.createOscillator(), g = this._env(t, 0.003, 0.34, 0.95);
+      o.frequency.setValueAtTime(160, t);
+      o.frequency.exponentialRampToValueAtTime(42, t + 0.13);
+      o.connect(g); o.start(t); o.stop(t + 0.4);
+    }
+    if (k === 4 || k === 12) {
+      const n = ctx.createBufferSource(); n.buffer = this._noiseBuf;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1900; f.Q.value = 0.8;
+      const g = this._env(t, 0.002, 0.17, 0.55);
+      n.connect(f); f.connect(g); n.start(t); n.stop(t + 0.25);
+      const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(210, t);
+      o.frequency.exponentialRampToValueAtTime(130, t + 0.1);
+      const g2 = this._env(t, 0.002, 0.11, 0.35);
+      o.connect(g2); o.start(t); o.stop(t + 0.2);
+    }
+    if (k % 2 === 0 || k === 15 || k === 7) {
+      const n = ctx.createBufferSource(); n.buffer = this._noiseBuf;
+      const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7200;
+      const acc = k % 4 === 2;
+      const g = this._env(t, 0.001, acc ? 0.07 : 0.035, acc ? 0.2 : 0.1);
+      n.connect(f); f.connect(g); n.start(t, Math.random() * 0.5); n.stop(t + 0.1);
+    }
+    const bass = bar === 0
+      ? { 0: 0, 6: 0, 10: 3, 14: -2 }
+      : { 0: 0, 3: 0, 10: 5, 12: 3 };
+    if (bass[k] !== undefined) {
+      const fr = this._tr.root * Math.pow(2, bass[k] / 12);
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 340; lp.Q.value = 4;
+      const g = this._env(t, 0.01, spb * 3.2, 0.42);
+      o.connect(lp); lp.connect(g); o.start(t); o.stop(t + spb * 3.4);
+      const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = fr;
+      const g2 = this._env(t, 0.01, spb * 3.2, 0.5);
+      o2.connect(g2); o2.start(t); o2.stop(t + spb * 3.4);
+    }
+    if (k === 0 || (bar === 1 && k === 8)) {
+      [1, 1.189, 1.498, 1.782].forEach((r, i) => {
+        const o = ctx.createOscillator(); o.type = 'sawtooth';
+        o.frequency.value = this._tr.root * 4 * r;
+        o.detune.value = (i % 2 ? 7 : -7);
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(1400, t); lp.frequency.exponentialRampToValueAtTime(380, t + 0.6);
+        const g = this._env(t, 0.01, 0.65, 0.05);
+        o.connect(lp); lp.connect(g); o.start(t); o.stop(t + 0.8);
+      });
+    }
+    if (k % 2 === 1) {
+      const sc = [0, 3, 7, 10, 12, 15, 12, 10];
+      const semi = sc[(s >> 1) % sc.length];
+      const o = ctx.createOscillator(); o.type = 'square';
+      o.frequency.value = this._tr.root * 8 * Math.pow(2, semi / 12);
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
+      const g = this._env(t, 0.004, 0.09, 0.035);
+      o.connect(lp); lp.connect(g); o.start(t); o.stop(t + 0.14);
+    }
+    if (Math.random() < 0.25) {
+      const n = ctx.createBufferSource(); n.buffer = this._noiseBuf;
+      const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 3500;
+      const g = this._env(t, 0.001, 0.02, 0.03);
+      n.connect(f); f.connect(g); n.start(t, Math.random() * 0.7); n.stop(t + 0.04);
+    }
+  }
+
+  /* ---------- UI handlers ---------- */
+  _toggleTrack(i) {
+    if (this.state.playing && this.state.track === i) {
+      this._stop();
+      if (this._hero) this._hero.setPlaying(false);
+      this.setState({ playing: false });
+    } else {
+      this._start(i);
+      if (this._hero) this._hero.setPlaying(true, TRACKS[i].bpm);
+      this.setState({ playing: true, track: i });
+    }
+  }
+  _add(id) {
+    if (this.state.cart.indexOf(id) > -1) { this.setState({ cartOpen: true }); return; }
+    this.setState({ cart: this.state.cart.concat([id]), cartOpen: true });
+  }
+  _remove(id) {
+    this.setState({ cart: this.state.cart.filter((x) => x !== id) });
+  }
+
+  renderVals() {
+    const st = this.state;
+    const tr = TRACKS[st.track];
+    return {
+      accent: this.props.accent ?? '#ff2d95',
+      noGL: st.noGL,
+      playing: st.playing,
+      playingStr: st.playing ? 'true' : 'false',
+      notPlaying: !st.playing,
+      beat: (60 / tr.bpm).toFixed(3),
+      bpmLabel: st.playing ? tr.bpm + ' BPM' : 'Aus',
+      soundLabel: st.playing ? 'Stop' : 'Sound',
+      heroSoundLabel: st.playing ? 'Beat stoppen' : 'Beat starten',
+      toggleSound: () => this._toggleTrack(st.playing ? st.track : 0),
+      cartOpen: st.cartOpen,
+      cartCount: st.cart.length,
+      cartEmpty: st.cart.length === 0,
+      toggleCart: () => this.setState({ cartOpen: !st.cartOpen }),
+      cartItems: st.cart.map((id) => ({ kind: CART_ITEMS[id].kind, title: CART_ITEMS[id].title, remove: () => this._remove(id) })),
+      addA1: () => this._add('a1'),
+      addA2: () => this._add('a2'),
+      addA3: () => this._add('a3'),
+      notSubscribed: !st.subscribed,
+      subscribed: st.subscribed,
+      emailValue: st.email,
+      emailCls: st.emailErr ? 'err' : '',
+      emailHint: st.emailErr ? 'Bitte eine gültige E-Mail eintragen.' : 'Kein Spam. Nur Drops, neue Walls und Tracks.',
+      onEmail: (e) => this.setState({ email: e && e.target ? e.target.value : '', emailErr: false }),
+      subscribe: (e) => {
+        if (e && e.preventDefault) e.preventDefault();
+        if (/^\S+@\S+\.\S+$/.test((st.email || '').trim())) this.setState({ subscribed: true, emailErr: false });
+        else this.setState({ emailErr: true });
+      },
+      replayTag: () => this._replay(),
+      menuOpen: st.menuOpen,
+      toggleMenu: () => this.setState({ menuOpen: !st.menuOpen }),
+      marqRows: [1],
+      tracks: TRACKS.map((t, i) => {
+        const on = st.playing && st.track === i;
+        return {
+          n: t.n, bpm: t.bpm,
+          cls: on ? 'on' : '',
+          icon: on ? 'II' : 'PLAY',
+          aria: (on ? 'Pausieren: ' : 'Abspielen: ') + 'Track ' + t.n,
+          play: () => this._toggleTrack(i),
+          add: () => this._add('t' + (i + 1))
+        };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>
