@@ -1,0 +1,1981 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0b0e">
+<title>RICOCHET</title>
+<style>
+  /* Display font. Drop PressStart2P-Regular.ttf into assets/fonts/ to get the
+     arcade look; the game falls back to a monospace stack until you do.
+     Both candidates are OFL, which permits embedding + commercial use. */
+  @font-face{
+    font-family:"PressStart2P";
+    src:url("assets/fonts/PressStart2P-Regular.ttf") format("truetype");
+    font-display:swap;
+  }
+  @font-face{
+    font-family:"Chakra Petch";
+    src:url("assets/fonts/ChakraPetch-SemiBold.ttf") format("truetype");
+    font-display:swap;
+  }
+  html,body{
+    margin:0;height:100%;background:#07080b;color:#f2efe6;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    display:flex;align-items:center;justify-content:center;overflow:hidden;
+    /* mobile: kill scroll, pinch-zoom, double-tap-zoom and the iOS rubber band */
+    touch-action:none;overscroll-behavior:none;
+    -webkit-user-select:none;user-select:none;
+    -webkit-tap-highlight-color:transparent;
+  }
+  #wrap{position:relative}
+  canvas{
+    display:block;background:#0a0b0e;
+    image-rendering:pixelated;image-rendering:crisp-edges;
+    box-shadow:0 0 0 1px #1a1e28, 0 24px 80px rgba(0,0,0,.75);
+    touch-action:none;
+  }
+  #hint{
+    position:absolute;left:0;bottom:-24px;font-size:10px;color:#4a4f5b;
+    letter-spacing:.08em;user-select:none;
+  }
+  body.touch #hint{display:none}
+  body.touch canvas{box-shadow:none}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c" width="960" height="720"></canvas>
+  <div id="hint">HOLD MOUSE aim &middot; RELEASE fire &middot; SPACE catch &middot; WASD move &middot; R restart &middot; M mute &middot; F1 debug</div>
+</div>
+<script>
+"use strict";
+
+
+"use strict";
+
+/* ============================================================================
+   CONFIG — every tunable number lives here. Tune by editing, never by
+   hunting through logic. Comments say what each one FEELS like when wrong.
+   ========================================================================== */
+const CONFIG = {
+  // --- arena ---
+  ARENA: 720,              // square on purpose: rational angles => closed periodic orbits
+  DT: 1/120,               // fixed sim step. determinism depends on this.
+
+  // --- player ---
+  PLAYER_SPEED: 210,       // high: trivial dodging. low: feels unfair.
+  PLAYER_R: 11,
+  PLAYER_HP: 3,            // high: runs drag. low: run ends before mastery shows.
+  IFRAMES: 1.10,           // seconds of invulnerability after a hit
+
+  // --- bullet ---
+  BULLET_SPEED: 430,       // high: unparryable/unreadable. low: no threat, boring.
+  BULLET_R: 6,
+  TRAIL_LEN: 26,           // purely visual; readability of the lane
+
+  // --- catch (reclaiming the bullet) ---
+  // HOLD, not tap. A tap-with-cooldown made this a timing test, and the brief
+  // forbids execution-gated skill. As a drainable hold it becomes a RESOURCE
+  // decision — you can't have the field up forever, so you choose when to commit.
+  PARRY_R: 44,             // high: always available, no risk. low: feels random.
+  CATCH_MAX: 1.3,          // seconds of catch field per charge
+  CATCH_REFILL: 0.75,      // per second, while not holding
+  CATCH_COST: 0.55,        // a SUCCESSFUL catch also costs meter. without this,
+                           // fire->catch->fire->catch is a free infinite loop and
+                           // bots survive forever at zero score.
+  CATCH_SLOW: 0.42,        // you BRACE to catch: 42% move speed while the field is up.
+                           // this is what stops the catch from being a free "never
+                           // get hit" button — holding it invites everything else in.
+
+  // Anti-camp valve. It exists ONLY to stop a player outlasting a stalled wave.
+  //
+  // The first values were badly wrong: bots showed it firing in 24/24 runs with
+  // a median of 11 hunters. A safety valve that trips in 100% of normal play is
+  // not a safety valve, it IS the difficulty curve — and it was drowning the
+  // actual game. Timeout now sits well past a normal wave, the ramp is gentle,
+  // and there is a hard cap so it can never become a swarm.
+  WAVE_TIMEOUT: 70,
+  WAVE_PRESSURE_EVERY: 10,
+  WAVE_PRESSURE_ACCEL: 0.94,   // interval multiplier each time
+  WAVE_PRESSURE_MIN: 4.5,
+  WAVE_PRESSURE_MAX: 5,        // hard cap per wave
+
+  // --- aiming ---
+  AIM_TIMESCALE: 0.14,     // high: not enough thinking time. low: it's a free pause.
+  AIM_MAX: 2.2,            // seconds of slow-mo per charge; stops infinite-pause abuse
+  AIM_REFILL: 0.55,        // per second
+  PREVIEW_BOUNCES: 6,      // high: spaghetti. low: can't plan an orbit.
+  PREVIEW_MAXLEN: 4200,
+  LIVE_PREVIEW_BOUNCES: 2, // always-on dim lane while the bullet is LIVE.
+                           // this is a LEGIBILITY fix, not a lethality nerf:
+                           // you should never be killed by a bullet you couldn't see coming.
+  LIVE_PREVIEW_MAXLEN: 1500,
+
+  // --- enemies ---
+  // Drifters are BILLIARD BALLS, not a swarm: fixed heading, reflect off walls
+  // and anchors, exactly like the bullet. The arena is one table and everything
+  // on it obeys the same physics. Only Runners hunt you — they are the pressure.
+  DRIFTER_R: 13,  DRIFTER_SPEED: 74,
+  RUNNER_R: 10,   RUNNER_SPEED: 118,  RUNNER_WOBBLE: 2.6,
+  SPLITTER_R: 17, SPLITTER_SPEED: 46, SPLITTER_HOMING: 0.55, // rad/s of weak pull
+  // Anchors PERSIST between waves and do NOT gate wave clear. They are furniture,
+  // and the board accumulates them — difficulty scales through geometry, not stats.
+  ANCHOR_R: 21,   ANCHOR_HP: 3, ANCHOR_CAP: 6,
+
+  // --- waves ---
+  WAVE_CALM: 1.1,          // seconds of breathing room after a wave spawns
+  SPAWN_MARGIN: 46,        // keeps spawns off the walls
+  SPAWN_MIN_DIST: 190,     // never spawn on top of the player
+
+  // --- scoring: the chain is BANKED by catching the bullet, not by killing ---
+  // Kills grow an unbanked chain. Catching the bullet cashes it in (quadratic).
+  // Getting hit loses it entirely. That makes CATCH the greedy play AND the safe
+  // play, and turns "catch now or let the orbit run" into real push-your-luck.
+  KILL_SCORE: 10,
+  BANK_MULT: 5,            // banked = BANK_MULT * chain^2  (x5 => 125, x10 => 500)
+
+  // --- chests ---
+  // The chest pays on every bounce, and every bounce also breaks it. So its
+  // value is finite: three payouts, then the mirror is gone forever. That keeps
+  // "do I cash this in or keep the geometry?" a live question instead of
+  // letting the coins simply shout HIT ME. Payout scales with your live chain,
+  // so the greedy line is to crack a chest while the chain is already hot.
+  COIN_VALUE: 3,
+  COINS_PER_BOUNCE: 5,
+  COINS_ON_BREAK: 14,
+  COIN_CHAIN_BONUS: 0.45,  // steep on purpose. At 0.20 the bots showed coins
+                           // paying a flailing player almost as well as a good
+                           // one, which flattens the skill gradient. Chests must
+                           // reward the chain you already built, not the bounce.
+
+  // --- mutation values ---
+  M_HEAVY_R: 1.8, M_HEAVY_SPD: 0.80,
+  M_OVERCLOCK_SPD: 1.28,
+  M_SPIN_DEG: 7,
+  M_MAGNET_STEER: 1.35,    // rad/s of steering toward nearest enemy
+  M_LONGARM_R: 1.65,
+  M_RESONANCE: 0.028,      // +2.8% bullet speed per chain step
+  M_VAMPIRE_AT: 10,        // heal 1 HP every N chain
+  M_ANCHORBANE: 2,         // anchor damage per reflection
+};
+
+/* ============================================================================
+   Seeded RNG — mulberry32. ALL randomness routes through this so two
+   playtests of the same seed are comparable.
+   ========================================================================== */
+function mulberry32(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+/* ============================================================================
+   Mutations — every one trades LEGIBILITY for COVERAGE, or the reverse.
+   That single axis is also the axis of the core "which angle" decision,
+   which is what makes the build coherent instead of a pile of perks.
+   ========================================================================== */
+const MUTATIONS = [
+  {id:'heavy',     name:'HEAVY',      desc:'Bigger, slower bullet. Easier to read, easier to catch.', axis:'+legible'},
+  {id:'overclock', name:'OVERCLOCK',  desc:'+28% bullet speed. More kills per orbit, brutal to catch.', axis:'+coverage'},
+  {id:'phase',     name:'PHASE',      desc:'Bullet wraps through walls instead of bouncing. New geometry.', axis:'+coverage'},
+  {id:'spin',      name:'SPIN',       desc:'Each wall bounce turns the exit angle 7°. Kills periodicity.', axis:'+coverage'},
+  {id:'magnet',    name:'MAGNET',     desc:'Bullet curves toward enemies. Your path preview stops being true.', axis:'+coverage'},
+  {id:'longarm',   name:'LONG ARM',   desc:'+65% catch radius. Reclaim the bullet from further out.', axis:'+legible'},
+  {id:'resonance', name:'RESONANCE',  desc:'Bullet speeds up with your chain. Resets when you catch it.', axis:'+coverage'},
+  {id:'vampire',   name:'VAMPIRE',    desc:'Every 10 chain heals 1 HP.', axis:'+legible'},
+  {id:'anchorbane',name:'ANCHORBANE', desc:'Bouncing off an anchor deals 2 damage instead of 1.', axis:'+coverage'},
+];
+
+/* ============================================================================
+   STATE
+   ========================================================================== */
+function newState(seed){
+  const A = CONFIG.ARENA;
+  const s = {
+    seed, rng: mulberry32(seed),
+    mode: 'play',            // 'play' | 'mutate' | 'dead'
+    t: 0, wave: 0, score: 0, chain: 0, bestChain: 0, kills: 0, banked: 0, lastKillT: 0,
+    coins: 0,
+    player: {x:A/2, y:A/2, hp:CONFIG.PLAYER_HP, iframe:0},
+    bullet: {x:A/2, y:A/2, vx:0, vy:0, held:true, bounces:0, trail:[]},
+    catchMeter: CONFIG.CATCH_MAX, catching:false, aim: CONFIG.AIM_MAX, aiming:false,
+    enemies: [], mods: [], offers: [], calm: 0,
+    waveT: 0, lastPressureT: 0, wavePressure: 0, pressureGap: CONFIG.WAVE_PRESSURE_EVERY,
+    fx: {shake:0, flash:0, parts:[], pops:[], coins:[]},
+    stats: {shots:0, parries:0, dodges:0, wallBounces:0, anchorBounces:0, selfHits:0,
+            pressure:0, pressureWaves:0},
+  };
+  spawnWave(s);
+  return s;
+}
+
+/* ---- wave composition: difficulty scales through GEOMETRY, not stats ---- */
+function waveComp(n){
+  return {
+    drifter:  3 + n,
+    runner:   Math.max(0, Math.floor((n-1)/2)),   // hunters stay scarce on purpose
+    splitter: Math.max(0, Math.floor((n-2)/2)),
+  };
+}
+
+function spawnWave(s){
+  s.wave++;
+  const c = waveComp(s.wave);
+  for(const [type,count] of Object.entries(c))
+    for(let i=0;i<count;i++) spawnEnemy(s, type);
+  // one new mirror per wave until the board is full
+  const anchors = s.enemies.filter(e => e.alive && e.type==='anchor').length;
+  if(anchors < CONFIG.ANCHOR_CAP && s.wave <= CONFIG.ANCHOR_CAP + 2) spawnEnemy(s, 'anchor');
+  s.calm = CONFIG.WAVE_CALM;
+  s.waveT = 0; s.lastPressureT = 0; s.wavePressure = 0;
+  s.pressureGap = CONFIG.WAVE_PRESSURE_EVERY;
+  // bullet returns to hand between waves
+  s.bullet.held = true; s.bullet.trail.length = 0;
+  s.aim = CONFIG.AIM_MAX;
+}
+
+function spawnEnemy(s, type){
+  const A = CONFIG.ARENA, m = CONFIG.SPAWN_MARGIN;
+  let x,y,tries=0;
+  do{
+    x = m + s.rng()*(A-2*m);
+    y = m + s.rng()*(A-2*m);
+    tries++;
+  } while(tries<40 && Math.hypot(x-s.player.x, y-s.player.y) < CONFIG.SPAWN_MIN_DIST);
+
+  const a = s.rng()*Math.PI*2;
+  const base = {type, x, y, vx:0, vy:0, alive:true, phase:s.rng()*Math.PI*2, hitFlash:0};
+  if(type==='anchor')        Object.assign(base, {r:CONFIG.ANCHOR_R, hp:CONFIG.ANCHOR_HP});
+  else if(type==='runner')   Object.assign(base, {r:CONFIG.RUNNER_R, hp:1});
+  else if(type==='splitter') Object.assign(base, {r:CONFIG.SPLITTER_R, hp:1,
+                               vx:Math.cos(a)*CONFIG.SPLITTER_SPEED, vy:Math.sin(a)*CONFIG.SPLITTER_SPEED});
+  else                       Object.assign(base, {r:CONFIG.DRIFTER_R, hp:1,
+                               vx:Math.cos(a)*CONFIG.DRIFTER_SPEED, vy:Math.sin(a)*CONFIG.DRIFTER_SPEED});
+  s.enemies.push(base);
+}
+
+/* ============================================================================
+   SIM — step(state, input) advances exactly CONFIG.DT. No drawing in here.
+   This purity is what makes headless bot playtesting possible later.
+   ========================================================================== */
+function step(s, input){
+  const DT = CONFIG.DT, A = CONFIG.ARENA;
+
+  if(s.mode !== 'play'){ decayFx(s, DT); return s; }
+
+  s.t += DT;
+  s.waveT += DT;
+  s.calm = Math.max(0, s.calm - DT);
+
+  // anti-camp pressure: outlasting a wave summons hunters
+  if(s.waveT > CONFIG.WAVE_TIMEOUT && s.waveT - s.lastPressureT > s.pressureGap
+     && s.wavePressure < CONFIG.WAVE_PRESSURE_MAX){
+    if(s.wavePressure === 0) s.stats.pressureWaves++;
+    s.lastPressureT = s.waveT;
+    s.stats.pressure++; s.wavePressure++;
+    s.pressureGap = Math.max(CONFIG.WAVE_PRESSURE_MIN, s.pressureGap*CONFIG.WAVE_PRESSURE_ACCEL);
+    spawnEnemy(s, 'runner');
+    pop(s, s.player.x, s.player.y - 40, 'HUNTED');
+  }
+  s.player.iframe = Math.max(0, s.player.iframe - DT);
+
+  /* ---- catch field: hold to raise it, it drains ---- */
+  // NOTE: needs a FULL charge, not just >0. With ">0" the cost was cosmetic —
+  // one frame of refill re-enabled the field and fire->catch spam went infinite.
+  s.catching = !!input.parryHeld && !s.bullet.held && s.catchMeter >= CONFIG.CATCH_COST;
+  if(s.catching) s.catchMeter = Math.max(0, s.catchMeter - DT);
+  else           s.catchMeter = Math.min(CONFIG.CATCH_MAX, s.catchMeter + CONFIG.CATCH_REFILL*DT);
+
+  /* ---- aim meter ---- */
+  s.aiming = input.aimHeld && s.bullet.held && s.aim > 0;
+  if(s.aiming) s.aim = Math.max(0, s.aim - DT);
+  else         s.aim = Math.min(CONFIG.AIM_MAX, s.aim + CONFIG.AIM_REFILL*DT);
+
+  /* ---- player movement ---- */
+  const p = s.player;
+  // Analog stick (mobile) takes precedence when present; keyboard/bots fall
+  // through to the boolean path unchanged, so existing runs stay identical.
+  let dx, dy;
+  if(input.moveX !== undefined && (input.moveX || input.moveY)){
+    dx = input.moveX; dy = input.moveY;
+  } else {
+    dx = (input.right?1:0) - (input.left?1:0);
+    dy = (input.down?1:0) - (input.up?1:0);
+  }
+  if(dx||dy){
+    const l = Math.hypot(dx,dy);
+    // analog keeps its magnitude (clamped); digital always moves at full speed
+    const mag = (input.moveX !== undefined && (input.moveX || input.moveY))
+      ? Math.min(1, l) : 1;
+    const spd = CONFIG.PLAYER_SPEED * (s.catching ? CONFIG.CATCH_SLOW : 1) * mag;
+    p.x += (dx/l)*spd*DT;
+    p.y += (dy/l)*spd*DT;
+  }
+  p.x = clamp(p.x, CONFIG.PLAYER_R, A-CONFIG.PLAYER_R);
+  p.y = clamp(p.y, CONFIG.PLAYER_R, A-CONFIG.PLAYER_R);
+
+  // anchors are solid to the player too — cover, or a trap
+  for(const e of s.enemies){
+    if(!e.alive || e.type!=='anchor') continue;
+    const d = Math.hypot(p.x-e.x, p.y-e.y), min = e.r+CONFIG.PLAYER_R;
+    if(d < min && d > 0.001){
+      p.x = e.x + (p.x-e.x)/d*min;
+      p.y = e.y + (p.y-e.y)/d*min;
+    }
+  }
+
+  /* ---- fire ---- */
+  const b = s.bullet;
+  if(b.held){
+    b.x = p.x; b.y = p.y;
+    if(input.firePressed){
+      const ang = Math.atan2(input.aimY - p.y, input.aimX - p.x);
+      const spd = bulletSpeed(s);
+      b.vx = Math.cos(ang)*spd; b.vy = Math.sin(ang)*spd;
+      b.held = false; b.bounces = 0; b.trail.length = 0;
+      b.armed = false;   // the bullet spawns inside you; it can't hurt or be caught
+                         // until it has cleared your body once.
+      s.stats.shots++;
+      s.fx.shake = Math.max(s.fx.shake, 3);
+    }
+  }
+
+  /* ---- bullet ---- */
+  if(!b.held){
+    // normalise speed to current modifiers (resonance / overclock / heavy)
+    const want = bulletSpeed(s), cur = Math.hypot(b.vx,b.vy);
+    if(cur > 0.001 && Math.abs(cur-want) > 0.5){
+      b.vx = b.vx/cur*want; b.vy = b.vy/cur*want;
+    }
+
+    // MAGNET: steer toward nearest enemy. Buys lethality, costs preview truth.
+    if(has(s,'magnet')){
+      const tgt = nearestEnemy(s, b.x, b.y);
+      if(tgt){
+        const want2 = Math.atan2(tgt.y-b.y, tgt.x-b.x);
+        let cur2 = Math.atan2(b.vy,b.vx);
+        let d2 = angDiff(want2, cur2);
+        const maxTurn = CONFIG.M_MAGNET_STEER*DT;
+        cur2 += clamp(d2, -maxTurn, maxTurn);
+        const sp = Math.hypot(b.vx,b.vy);
+        b.vx = Math.cos(cur2)*sp; b.vy = Math.sin(cur2)*sp;
+      }
+    }
+
+    b.x += b.vx*DT; b.y += b.vy*DT;
+
+    // walls: perfect reflection (or wrap, with PHASE)
+    const r = bulletRadius(s);
+    if(has(s,'phase')){
+      if(b.x < -r) { b.x = A+r; b.trail.push(null); }
+      if(b.x > A+r){ b.x = -r;  b.trail.push(null); }
+      if(b.y < -r) { b.y = A+r; b.trail.push(null); }
+      if(b.y > A+r){ b.y = -r;  b.trail.push(null); }
+    } else {
+      let bounced = false;
+      if(b.x < r)    { b.x = r;    b.vx = -b.vx; bounced = true; }
+      if(b.x > A-r)  { b.x = A-r;  b.vx = -b.vx; bounced = true; }
+      if(b.y < r)    { b.y = r;    b.vy = -b.vy; bounced = true; }
+      if(b.y > A-r)  { b.y = A-r;  b.vy = -b.vy; bounced = true; }
+      if(bounced){
+        b.bounces++; s.stats.wallBounces++;
+        if(has(s,'spin')) rotVel(b, CONFIG.M_SPIN_DEG*Math.PI/180);
+      }
+    }
+
+    // trail
+    b.trail.push({x:b.x, y:b.y});
+    while(b.trail.length > CONFIG.TRAIL_LEN) b.trail.shift();
+
+    // enemies
+    for(const e of s.enemies){
+      if(!e.alive) continue;
+      const d = Math.hypot(b.x-e.x, b.y-e.y);
+      if(d > e.r + r) continue;
+
+      if(e.type === 'anchor'){
+        // reflect like a wall, and degrade
+        const nx = (b.x-e.x)/(d||1), ny = (b.y-e.y)/(d||1);
+        const dot = b.vx*nx + b.vy*ny;
+        b.vx -= 2*dot*nx; b.vy -= 2*dot*ny;
+        b.x = e.x + nx*(e.r+r+0.5); b.y = e.y + ny*(e.r+r+0.5);
+        e.hp -= has(s,'anchorbane') ? CONFIG.M_ANCHORBANE : 1;
+        e.hitFlash = 0.18; s.stats.anchorBounces++; s.fx.shake = Math.max(s.fx.shake, 4);
+        burst(s, b.x, b.y, 6, '#ffd166');
+        payout(s, b.x, b.y, CONFIG.COINS_PER_BOUNCE);
+        if(e.hp <= 0) killEnemy(s, e);
+      } else {
+        killEnemy(s, e);
+      }
+    }
+
+    // player: the catch field takes it, otherwise it takes a life
+    const dp = Math.hypot(b.x-p.x, b.y-p.y);
+    if(!b.armed){
+      if(dp > CONFIG.PLAYER_R + r + 10) b.armed = true;
+    } else if(dp < parryRadius(s) && s.catching){
+      b.held = true; b.trail.length = 0;
+      s.catching = false; s.stats.parries++;
+      s.catchMeter = Math.max(0, s.catchMeter - CONFIG.CATCH_COST);
+      // BANK the chain. Catching is how you get paid.
+      const banked = Math.round(CONFIG.BANK_MULT * s.chain * s.chain);
+      s.score += banked; s.banked += banked;
+      pop(s, p.x, p.y-24, banked > 0 ? '+'+banked : 'CAUGHT');
+      s.chain = 0;
+      s.fx.shake = Math.max(s.fx.shake, 7);
+      burst(s, p.x, p.y, 14, '#ffd166');
+    } else if(dp < CONFIG.PLAYER_R + r && p.iframe <= 0){
+      hurt(s, 'your own bullet');
+      s.stats.selfHits++;
+      // reflect off the player so it can't camp inside you
+      const nx = (p.x-b.x)/(dp||1), ny = (p.y-b.y)/(dp||1);
+      const dot = b.vx*nx + b.vy*ny;
+      b.vx -= 2*dot*nx; b.vy -= 2*dot*ny;
+    }
+  }
+
+  /* ---- enemies ---- */
+  for(const e of s.enemies){
+    if(!e.alive) continue;
+    e.hitFlash = Math.max(0, e.hitFlash - DT);
+    if(e.type === 'anchor') continue;
+
+    if(e.type === 'runner'){
+      // the only hunter. this is where the pressure comes from.
+      if(s.calm <= 0){
+        let ax = p.x-e.x, ay = p.y-e.y;
+        const l = Math.hypot(ax,ay) || 1; ax/=l; ay/=l;
+        e.phase += DT*CONFIG.RUNNER_WOBBLE;
+        const px = -ay, py = ax, w = Math.sin(e.phase)*0.75;
+        ax += px*w; ay += py*w;
+        const l2 = Math.hypot(ax,ay)||1;
+        e.x += (ax/l2)*CONFIG.RUNNER_SPEED*DT;
+        e.y += (ay/l2)*CONFIG.RUNNER_SPEED*DT;
+      }
+    } else {
+      // BILLIARD DRIFT — same physics as the bullet. Splitters pull weakly at you.
+      if(e.type === 'splitter'){
+        const want = Math.atan2(p.y-e.y, p.x-e.x);
+        let cur = Math.atan2(e.vy, e.vx);
+        cur += clamp(angDiff(want, cur), -CONFIG.SPLITTER_HOMING*DT, CONFIG.SPLITTER_HOMING*DT);
+        const sp = Math.hypot(e.vx, e.vy) || CONFIG.SPLITTER_SPEED;
+        e.vx = Math.cos(cur)*sp; e.vy = Math.sin(cur)*sp;
+      }
+      e.x += e.vx*DT; e.y += e.vy*DT;
+      if(e.x < e.r)    { e.x = e.r;    e.vx = -e.vx; }
+      if(e.x > A-e.r)  { e.x = A-e.r;  e.vx = -e.vx; }
+      if(e.y < e.r)    { e.y = e.r;    e.vy = -e.vy; }
+      if(e.y > A-e.r)  { e.y = A-e.r;  e.vy = -e.vy; }
+      // anchors deflect enemy traffic too — they shape the whole board, not just your shot
+      for(const o of s.enemies){
+        if(!o.alive || o.type!=='anchor') continue;
+        const d = Math.hypot(e.x-o.x, e.y-o.y), min = o.r+e.r;
+        if(d < min && d > 0.001){
+          const nx=(e.x-o.x)/d, ny=(e.y-o.y)/d;
+          const dot = e.vx*nx + e.vy*ny;
+          if(dot < 0){ e.vx -= 2*dot*nx; e.vy -= 2*dot*ny; }
+          e.x = o.x + nx*min; e.y = o.y + ny*min;
+        }
+      }
+    }
+
+    if(p.iframe<=0 && s.calm<=0 && Math.hypot(p.x-e.x, p.y-e.y) < e.r + CONFIG.PLAYER_R){
+      hurt(s, e.type);
+    }
+  }
+  /* ---- wave clear: anchors don't count, they're furniture that carries over ---- */
+  if(!s.enemies.some(e => e.alive && e.type !== 'anchor')){
+    s.enemies = s.enemies.filter(e => e.alive);   // living anchors persist
+    const pool = MUTATIONS.filter(m => !s.mods.includes(m.id));
+    if(pool.length === 0){ spawnWave(s); }
+    else {
+      s.offers = pickN(s, pool, Math.min(3, pool.length));
+      s.mode = 'mutate';
+    }
+  }
+
+  decayFx(s, CONFIG.DT);
+  return s;
+}
+
+/* ---- helpers on state ---- */
+function bulletSpeed(s){
+  let v = CONFIG.BULLET_SPEED;
+  if(has(s,'heavy'))     v *= CONFIG.M_HEAVY_SPD;
+  if(has(s,'overclock')) v *= CONFIG.M_OVERCLOCK_SPD;
+  if(has(s,'resonance')) v *= (1 + CONFIG.M_RESONANCE*s.chain);
+  return v;
+}
+function bulletRadius(s){ return CONFIG.BULLET_R * (has(s,'heavy') ? CONFIG.M_HEAVY_R : 1); }
+function parryRadius(s){ return CONFIG.PARRY_R * (has(s,'longarm') ? CONFIG.M_LONGARM_R : 1); }
+function has(s,id){ return s.mods.includes(id); }
+
+function killEnemy(s, e){
+  e.alive = false;
+  s.chain++; s.kills++; s.lastKillT = s.t;
+  s.bestChain = Math.max(s.bestChain, s.chain);
+  s.score += CONFIG.KILL_SCORE;      // flat. the multiplier is paid on the catch.
+  s.fx.shake = Math.max(s.fx.shake, 5);
+  burst(s, e.x, e.y, 12, e.type==='anchor' ? '#ffd166' : '#ff6b6b');
+  if(e.type === 'anchor'){                       // the chest bursts open
+    payout(s, e.x, e.y, CONFIG.COINS_ON_BREAK);
+    s.fx.shake = Math.max(s.fx.shake, 9);
+  }
+  if(s.chain >= 3) pop(s, e.x, e.y-20, 'x'+s.chain);
+  if(has(s,'vampire') && s.chain>0 && s.chain % CONFIG.M_VAMPIRE_AT === 0){
+    s.player.hp = Math.min(CONFIG.PLAYER_HP, s.player.hp+1);
+    pop(s, s.player.x, s.player.y-28, '+1 HP');
+  }
+  if(e.type === 'splitter'){
+    for(let i=0;i<2;i++){
+      const a = s.rng()*Math.PI*2;
+      s.enemies.push({type:'drifter', x:e.x+Math.cos(a)*26, y:e.y+Math.sin(a)*26,
+        vx:Math.cos(a)*CONFIG.DRIFTER_SPEED, vy:Math.sin(a)*CONFIG.DRIFTER_SPEED,
+        r:CONFIG.DRIFTER_R, hp:1, alive:true, phase:0, hitFlash:0});
+    }
+  }
+}
+
+function hurt(s, cause){
+  const p = s.player;
+  p.hp--; p.iframe = CONFIG.IFRAMES;
+  s.chain = 0;
+  s.lastCause = cause;
+  s.fx.shake = 14; s.fx.flash = 0.35;
+  burst(s, p.x, p.y, 20, '#ff3b3b');
+  if(p.hp <= 0){ p.hp = 0; s.mode = 'dead'; }
+}
+
+function chooseMutation(s, idx){
+  if(s.mode !== 'mutate') return;
+  const m = s.offers[idx];
+  if(!m) return;
+  s.mods.push(m.id);
+  s.offers = [];
+  s.mode = 'play';
+  spawnWave(s);
+}
+
+/* ---- chest payout: coins are score, and they arc out under gravity ---- */
+function payout(s, x, y, n){
+  const worth = Math.round(n * CONFIG.COIN_VALUE * (1 + s.chain*CONFIG.COIN_CHAIN_BONUS));
+  s.score += worth; s.coins += n;
+  pop(s, x, y-18, '+'+worth);
+  for(let i=0;i<n;i++){
+    const a = -Math.PI/2 + (s.rng()-0.5)*2.2, v = 90 + s.rng()*190;
+    s.fx.coins.push({x, y, vx:Math.cos(a)*v, vy:Math.sin(a)*v - 60,
+                     life:0.75+s.rng()*0.5, max:1.25, spin:s.rng()*6.28});
+  }
+  if(s.fx.coins.length > 220) s.fx.coins.splice(0, s.fx.coins.length-220);
+}
+
+/* ---- fx (deterministic; driven by seeded rng) ---- */
+function burst(s,x,y,n,col){
+  for(let i=0;i<n;i++){
+    const a = s.rng()*Math.PI*2, v = 40+s.rng()*180;
+    s.fx.parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:0.35+s.rng()*0.3,max:0.65,col});
+  }
+  if(s.fx.parts.length > 400) s.fx.parts.splice(0, s.fx.parts.length-400);
+}
+function pop(s,x,y,text){ s.fx.pops.push({x,y,text,life:0.8}); }
+function decayFx(s, dt){
+  s.fx.shake = Math.max(0, s.fx.shake - dt*40);
+  s.fx.flash = Math.max(0, s.fx.flash - dt*1.6);
+  for(const q of s.fx.parts){ q.x+=q.vx*dt; q.y+=q.vy*dt; q.vx*=0.94; q.vy*=0.94; q.life-=dt; }
+  s.fx.parts = s.fx.parts.filter(q=>q.life>0);
+  for(const q of s.fx.pops){ q.y -= dt*26; q.life -= dt; }
+  s.fx.pops = s.fx.pops.filter(q=>q.life>0);
+  for(const q of s.fx.coins){                      // coins arc and settle
+    q.vy += 620*dt; q.x += q.vx*dt; q.y += q.vy*dt;
+    if(q.y > CONFIG.ARENA-6){ q.y = CONFIG.ARENA-6; q.vy *= -0.42; q.vx *= 0.7; }
+    q.vx *= 0.995; q.spin += dt*9; q.life -= dt;
+  }
+  s.fx.coins = s.fx.coins.filter(q=>q.life>0);
+}
+
+/* ---- math ---- */
+function clamp(v,a,b){ return v<a?a:v>b?b:v; }
+function rotVel(b, a){ const c=Math.cos(a), s2=Math.sin(a);
+  const vx=b.vx*c-b.vy*s2, vy=b.vx*s2+b.vy*c; b.vx=vx; b.vy=vy; }
+function angDiff(a,b){ let d=a-b; while(d>Math.PI)d-=2*Math.PI; while(d<-Math.PI)d+=2*Math.PI; return d; }
+function nearestEnemy(s,x,y){
+  let best=null, bd=1e9;
+  for(const e of s.enemies){ if(!e.alive) continue;
+    const d=Math.hypot(e.x-x,e.y-y); if(d<bd){bd=d;best=e;} }
+  return best;
+}
+function pickN(s, arr, n){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){ const j=Math.floor(s.rng()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+  return a.slice(0,n);
+}
+
+/* ============================================================================
+   TRAJECTORY PREVIEW — perfect information before the trigger.
+   This is the single mechanic that turns a chaos game into a planning game.
+   ========================================================================== */
+function traceBullet(s, x, y, ang, maxB, maxL){
+  const A = CONFIG.ARENA, r = bulletRadius(s);
+  const segs = [];
+  let cur = [{x,y}];
+  let vx = Math.cos(ang), vy = Math.sin(ang);
+  let bounces = 0, len = 0;
+  const stepLen = 4;
+  maxB = maxB || CONFIG.PREVIEW_BOUNCES;
+  maxL = maxL || CONFIG.PREVIEW_MAXLEN;
+
+  while(bounces < maxB && len < maxL && cur.length < 3000){
+    x += vx*stepLen; y += vy*stepLen; len += stepLen;
+
+    if(has(s,'phase')){
+      let wrapped = false;
+      if(x < -r){ x = A+r; wrapped = true; } if(x > A+r){ x = -r; wrapped = true; }
+      if(y < -r){ y = A+r; wrapped = true; } if(y > A+r){ y = -r; wrapped = true; }
+      if(wrapped){ segs.push(cur); cur = [{x,y}]; bounces++; continue; }
+    } else {
+      let bounced = false;
+      if(x < r)   { x = r;   vx = -vx; bounced = true; }
+      if(x > A-r) { x = A-r; vx = -vx; bounced = true; }
+      if(y < r)   { y = r;   vy = -vy; bounced = true; }
+      if(y > A-r) { y = A-r; vy = -vy; bounced = true; }
+      if(bounced){
+        bounces++;
+        if(has(s,'spin')){
+          const c=Math.cos(CONFIG.M_SPIN_DEG*Math.PI/180), sn=Math.sin(CONFIG.M_SPIN_DEG*Math.PI/180);
+          const nvx=vx*c-vy*sn, nvy=vx*sn+vy*c; vx=nvx; vy=nvy;
+        }
+      }
+    }
+
+    // anchors reflect the preview too — you can SEE which mirror you're using
+    for(const e of s.enemies){
+      if(!e.alive || e.type!=='anchor') continue;
+      const d = Math.hypot(x-e.x, y-e.y);
+      if(d < e.r + r){
+        const nx=(x-e.x)/(d||1), ny=(y-e.y)/(d||1);
+        const dot = vx*nx + vy*ny;
+        vx -= 2*dot*nx; vy -= 2*dot*ny;
+        x = e.x + nx*(e.r+r+1); y = e.y + ny*(e.r+r+1);
+        bounces++;
+      }
+    }
+    cur.push({x,y});
+  }
+  segs.push(cur);
+  return segs;
+}
+
+/* ============================================================================
+   PRESENTATION LAYER
+   Everything below is sprites, sound, juice and UI. The simulation above is
+   carried over byte-identical from the tuned prototype — all audio and juice
+   is triggered by DIFFING state between frames, so nothing here can alter
+   balance. That separation is deliberate: presentation must never silently
+   re-tune the game.
+   ========================================================================== */
+
+const cvs = document.getElementById('c'), ctx = cvs.getContext('2d');
+ctx.imageSmoothingEnabled = false;          // pixel art: never interpolate
+const A = CONFIG.ARENA;
+const PX = 2;                               // every sprite draws at exactly 2x
+
+/* ============================================================================
+   MOBILE
+   Control paradigm — the whole thing rests on one observation:
+   AIMING AND CATCHING ARE MUTUALLY EXCLUSIVE. You can only aim while the
+   bullet is in hand, and only catch while it is in flight. So they don't need
+   two buttons; they need ONE contextual thumb. That keeps the mobile control
+   count identical to the design's rule count, instead of bolting a HUD of
+   buttons onto a game whose whole pitch is "five rules".
+
+     LEFT thumb   floating analog stick — move (appears wherever you touch,
+                  so there is no fixed pad to hunt for)
+     RIGHT thumb  bullet HELD  -> drag to aim (time slows, path is drawn),
+                                  release to fire
+                  bullet LIVE  -> hold to raise the catch field
+
+   Drag-to-aim rather than tap-to-aim, because the trajectory preview is the
+   core mechanic and you need to see it while adjusting. Aim is relative to
+   where the thumb landed, so your hand never covers the player.
+   ========================================================================== */
+const TOUCH = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+if(TOUCH) document.body.classList.add('touch');
+
+const VIEW = TOUCH ? {w:720, h:720} : {w:960, h:720};   // mobile drops the side panel
+cvs.width = VIEW.w; cvs.height = VIEW.h;
+
+const TOUCHCFG = {
+  DEAD: 10,          // px before the move stick registers — kills thumb jitter
+  MOVE_RANGE: 62,    // px for full tilt
+  AIM_DEAD: 14,      // px before an aim direction is accepted
+  AIM_RANGE: 70,
+};
+const touchState = {
+  move:{id:null, ox:0, oy:0, x:0, y:0, dx:0, dy:0},
+  act: {id:null, ox:0, oy:0, x:0, y:0, dx:0, dy:0, live:false, wasHeld:false},
+};
+
+function fitCanvas(){
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const pad = TOUCH ? 0 : 40;
+  const s = Math.min((vw-pad)/VIEW.w, (vh-pad-(TOUCH?0:30))/VIEW.h);
+  cvs.style.width  = Math.floor(VIEW.w*s) + 'px';
+  cvs.style.height = Math.floor(VIEW.h*s) + 'px';
+}
+addEventListener('resize', fitCanvas);
+addEventListener('orientationchange', ()=>setTimeout(fitCanvas, 120));
+fitCanvas();
+
+function toCanvas(t){
+  const r = cvs.getBoundingClientRect();
+  return {x:(t.clientX-r.left)*(cvs.width/r.width),
+          y:(t.clientY-r.top )*(cvs.height/r.height)};
+}
+
+const COL = {
+  bg:'#0a0b0e', arena:'#101218', grid:'#161a22', wall:'#2a3040',
+  player:'#f2efe6', bullet:'#ffd166',
+  drifter:'#ff6b6b', runner:'#ff9f43', splitter:'#c86bff', anchor:'#7fd1ff',
+  dim:'#5a5f6b', hud:'#f2efe6', good:'#4ade80', bad:'#ff3b3b',
+};
+
+/* ------------------------------------------------------------- sprites --- */
+const SPRITE_NAMES = ['player','drifter','runner','splitter',
+                      'player_idle','player_walk','player_brace',
+                      'drifter_idle','runner_run','splitter_idle',
+                      'chest_3','chest_2','chest_1','coin',
+                      'fireball','ember',
+                      'bullet','glow','spark','wall','floor'];
+
+/* Animation sheets: columns = frames, rows = facing (E,SE,S,SW,W,NW,N,NE).
+   Each cycle carries information, not just motion — see ASSETS.md.
+   Facing is baked into frames rather than done with ctx.rotate: rotating a
+   bitmap by arbitrary angles shimmers and destroys the pixel grid. */
+const ANIM = {
+  player_idle:   {n:2, fps:3,  dirs:8},  // breathing
+  player_walk:   {n:4, fps:10, dirs:8},  // bob + thrusters perpendicular to travel
+  player_brace:  {n:2, fps:9,  dirs:8},  // catch field up: arms out, and you're slowed
+  drifter_idle:  {n:4, fps:6,  dirs:8},  // squash along its heading: coasting, and where to
+  runner_run:    {n:4, fps:15, dirs:8},  // arrow pointed at you: this one hunts
+  splitter_idle: {n:4, fps:5,  dirs:1},  // 4-fold symmetric — a facing would be meaningless
+  fireball:      {n:6, fps:20, dirs:1},  // boils. radial: direction comes from the trail
+};
+let animT = 0;                    // presentation clock; pauses during hit-stop
+
+/* Snap a vector to one of 8 headings. Matches the generator's row order. */
+function dir8(dx, dy){
+  const i = Math.round(Math.atan2(dy, dx) / (Math.PI/4));
+  return ((i % 8) + 8) % 8;
+}
+const SPR = {};
+let spritesReady = false, spriteFails = 0;
+
+function loadSprites(done){
+  let pending = SPRITE_NAMES.length;
+  if(!pending){ done(); return; }
+  for(const n of SPRITE_NAMES){
+    const img = new Image();
+    img.onload  = () => { SPR[n] = img; if(--pending === 0){ spritesReady = spriteFails === 0; done(); } };
+    img.onerror = () => { spriteFails++;  if(--pending === 0){ spritesReady = false;          done(); } };
+    img.src = 'assets/sprites/' + n + '.png';
+  }
+}
+// Draw a sprite centred on a world point at exact 2x, snapped to whole pixels
+// so the pixel grid never shimmers.
+function spr(name, x, y, rot){
+  const img = SPR[name]; if(!img) return false;
+  const w = img.width*PX, h = img.height*PX;
+  if(rot){
+    ctx.save(); ctx.translate(Math.round(x), Math.round(y)); ctx.rotate(rot);
+    ctx.drawImage(img, -w/2|0, -h/2|0, w, h); ctx.restore();
+  } else {
+    ctx.drawImage(img, Math.round(x-w/2), Math.round(y-h/2), w, h);
+  }
+  return true;
+}
+/* Draw one frame of an animation strip, centred, snapped to whole pixels.
+   `phase` (0..1) de-syncs instances so a crowd doesn't pulse in lockstep —
+   it comes from the sim's deterministic e.phase, so replays stay identical. */
+function sprAnim(name, x, y, phase, dir, rate){
+  const img = SPR[name]; const a = ANIM[name];
+  if(!img || !a) return false;
+  const fh = img.height / a.dirs, fw = fh;         // frames are square
+  const idx = Math.floor(animT*a.fps*(rate||1) + (phase||0)*a.n) % a.n;
+  const sx = ((idx % a.n) + a.n) % a.n * fw;
+  const sy = (a.dirs > 1 ? ((dir|0) % a.dirs + a.dirs) % a.dirs : 0) * fh;
+  const dw = fw*PX, dh = fh*PX;
+  ctx.drawImage(img, sx,sy,fw,fh, Math.round(x-dw/2), Math.round(y-dh/2), dw, dh);
+  return true;
+}
+
+function glowAt(x,y,size,alpha,tint){
+  const img = SPR.glow; if(!img) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = alpha;
+  if(tint){
+    // tint by drawing the glow into a cached tinted buffer
+    ctx.drawImage(tintedGlow(tint), Math.round(x-size/2), Math.round(y-size/2), size, size);
+  } else {
+    ctx.drawImage(img, Math.round(x-size/2), Math.round(y-size/2), size, size);
+  }
+  ctx.restore();
+}
+const _tintCache = {};
+function tintedGlow(hex){
+  if(_tintCache[hex]) return _tintCache[hex];
+  const img = SPR.glow;
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d');
+  g.drawImage(img,0,0);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = hex; g.fillRect(0,0,c.width,c.height);
+  _tintCache[hex] = c;
+  return c;
+}
+
+/* --------------------------------------------------------------- audio --- */
+/* Fully procedural (sfxr-family approach). No audio files, therefore no
+   attribution rows and no licence questions at all — see ASSETS.md. */
+const Audio2 = {
+  ctx:null, master:null, musicGain:null, sfxGain:null, on:true, started:false,
+  init(){
+    if(this.started) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) { this.on = false; return; }
+    this.ctx = new AC();
+    this.master = this.ctx.createGain(); this.master.gain.value = 0.9;
+    this.master.connect(this.ctx.destination);
+    this.sfxGain = this.ctx.createGain();   this.sfxGain.gain.value = 0.55;
+    this.musicGain = this.ctx.createGain(); this.musicGain.gain.value = 0.30;
+    this.sfxGain.connect(this.master); this.musicGain.connect(this.master);
+    this.noiseBuf = this._noise();
+    this.started = true;
+    this.nextStep = this.ctx.currentTime + 0.1;
+  },
+  _noise(){
+    const n = this.ctx.sampleRate * 0.5;
+    const b = this.ctx.createBuffer(1, n, this.ctx.sampleRate);
+    const d = b.getChannelData(0);
+    for(let i=0;i<n;i++) d[i] = Math.random()*2-1;
+    return b;
+  },
+  // one-shot tone with a pitch sweep and an exponential decay
+  tone({f=440, f2=null, dur=0.12, type='square', vol=0.5, dest=null, delay=0}){
+    if(!this.on || !this.started) return;
+    const t = this.ctx.currentTime + delay;
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if(f2) o.frequency.exponentialRampToValueAtTime(Math.max(1,f2), t+dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t+0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+    o.connect(g); g.connect(dest || this.sfxGain);
+    o.start(t); o.stop(t+dur+0.02);
+  },
+  noise({dur=0.12, vol=0.4, hp=400, lp=6000, delay=0}){
+    if(!this.on || !this.started) return;
+    const t = this.ctx.currentTime + delay;
+    const s = this.ctx.createBufferSource(); s.buffer = this.noiseBuf;
+    const g = this.ctx.createGain(), f = this.ctx.createBiquadFilter();
+    f.type = 'bandpass'; f.frequency.setValueAtTime((hp+lp)/2, t); f.Q.value = 0.8;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+    s.connect(f); f.connect(g); g.connect(this.sfxGain);
+    s.start(t); s.stop(t+dur+0.02);
+  },
+
+  /* --- the sound set --- */
+  // launch: a whoosh, not a gunshot — it's a fireball now
+  sFire(){ this.tone({f:520, f2:140, dur:0.18, type:'sawtooth', vol:0.30});
+           this.noise({dur:0.24, vol:0.26, hp:300, lp:3200});
+           this.noise({dur:0.10, vol:0.14, hp:2000, lp:7000, delay:0.02}); },
+  // wall: a sizzle over the thud, pitch walking so long orbits stay interesting
+  sBounce(n){ const f = 300 + ((n*67)%420);
+              this.tone({f, f2:f*0.72, dur:0.055, type:'square', vol:0.13});
+              this.noise({dur:0.07, vol:0.10, hp:2600, lp:9000}); },
+  // chest hit: a wooden thunk, then coins spilling
+  sAnchor(){ this.tone({f:190, f2:110, dur:0.11, type:'triangle', vol:0.30});
+             this.noise({dur:0.07, vol:0.20, hp:300, lp:2200});
+             for(let i=0;i<5;i++)
+               this.tone({f:1500+Math.random()*1400, dur:0.09, type:'triangle',
+                          vol:0.13, delay:0.03+i*0.038}); },
+  sChestBreak(){ this.noise({dur:0.22, vol:0.34, hp:200, lp:2600});
+                 this.tone({f:150, f2:70, dur:0.28, type:'square', vol:0.24});
+                 for(let i=0;i<12;i++)
+                   this.tone({f:1300+Math.random()*1900, dur:0.13, type:'triangle',
+                              vol:0.11, delay:0.04+i*0.033}); },
+  sKill(chain){ const f = 420 * Math.pow(1.0595, Math.min(chain,24)); // rises per chain
+                this.tone({f, f2:f*1.9, dur:0.10, type:'square', vol:0.26});
+                this.noise({dur:0.06, vol:0.16, hp:600, lp:4000}); },
+  sBank(chain){ const base = 330;
+                for(let i=0;i<4;i++)                       // arpeggio flourish
+                  this.tone({f: base*[1,1.25,1.5,2][i], dur:0.20, type:'triangle',
+                             vol:0.26, delay:i*0.045});
+                this.tone({f:110, f2:70, dur:0.28, type:'sine', vol:0.30}); },
+  sHurt(){ this.tone({f:220, f2:48, dur:0.34, type:'sawtooth', vol:0.42});
+           this.noise({dur:0.26, vol:0.34, hp:120, lp:1400}); },
+  sWave(){ [523,659,784,1047].forEach((f,i)=>
+             this.tone({f, dur:0.26, type:'triangle', vol:0.24, delay:i*0.075})); },
+  sDead(){ this.tone({f:300, f2:40, dur:1.0, type:'sawtooth', vol:0.40});
+           this.noise({dur:0.9, vol:0.26, hp:80, lp:900}); },
+  sUI(){ this.tone({f:760, dur:0.045, type:'square', vol:0.16}); },
+  sPick(){ this.tone({f:520, f2:1040, dur:0.16, type:'square', vol:0.26}); },
+
+  /* --- adaptive music: layers arrive as the unbanked chain climbs, so the
+         soundtrack literally reports how greedy you are being --- */
+  step:0, nextStep:0, BPM:132,
+  ROOT:[0,3,5,7,10,7,5,3],           // minor pentatonic walk
+  update(intensity, playing){
+    if(!this.on || !this.started) return;
+    const spb = 60/this.BPM/2;                       // eighth notes
+    while(this.ctx.currentTime + 0.1 > this.nextStep){
+      const t = this.nextStep, s = this.step;
+      if(playing){
+        const semi = this.ROOT[s % this.ROOT.length];
+        const hz = n => 55*Math.pow(2, n/12);
+        // layer 0 — pulse + bass, always present
+        if(s%2===0) this.noise({dur:0.09, vol:0.20, hp:40,  lp:220,
+                                delay:t-this.ctx.currentTime});
+        this.tone({f:hz(24+semi), dur:0.16, type:'triangle', vol:0.20,
+                   dest:this.musicGain, delay:t-this.ctx.currentTime});
+        // layer 1 — hats
+        if(intensity>=1 && s%2===1)
+          this.noise({dur:0.035, vol:0.10, hp:6000, lp:12000,
+                      delay:t-this.ctx.currentTime});
+        // layer 2 — arp
+        if(intensity>=2)
+          this.tone({f:hz(48+semi), dur:0.10, type:'square', vol:0.10,
+                     dest:this.musicGain, delay:t-this.ctx.currentTime});
+        // layer 3 — lead, only when you are running a genuinely greedy chain
+        if(intensity>=3 && s%4===0)
+          this.tone({f:hz(60+semi), f2:hz(60+semi)*1.02, dur:0.42, type:'sawtooth',
+                     vol:0.07, dest:this.musicGain, delay:t-this.ctx.currentTime});
+      }
+      this.step++; this.nextStep += spb;
+    }
+  },
+  toggle(){ this.on = !this.on;
+            if(this.master) this.master.gain.value = this.on ? 0.9 : 0.0; },
+};
+
+/* ============================================================================
+   FIRE
+   Trail embers plus a distinct impact SIGNATURE per enemy type. All of it is
+   presentation-only — no sim state is touched, so balance and replays are
+   unaffected. Newly-dead enemies are detected by scanning for `alive === false`
+   on objects the sim keeps in its array until wave clear.
+   ========================================================================== */
+const fire = {embers:[], rings:[]};
+
+function emberAt(x,y,vx,vy,life,size,col,streak,grav){
+  fire.embers.push({x,y,vx,vy,life,max:life,size,col,
+                    streak:!!streak, grav:grav===undefined?-30:grav});
+  if(fire.embers.length > 420) fire.embers.splice(0, fire.embers.length-420);
+}
+function ringAt(x,y,rMax,life,col,w){
+  fire.rings.push({x,y,r:0,rMax,life,max:life,col,w});
+}
+
+function fireUpdate(dt){
+  for(const e of fire.embers){
+    e.x += e.vx*dt; e.y += e.vy*dt;
+    e.vx *= 0.94; e.vy *= 0.94;
+    e.vy += e.grav*dt;                     // negative grav = embers rise
+    e.life -= dt;
+  }
+  fire.embers = fire.embers.filter(e=>e.life>0);
+  for(const r of fire.rings){ r.life -= dt; r.r = r.rMax*(1-(r.life/r.max)); }
+  fire.rings = fire.rings.filter(r=>r.life>0);
+}
+
+function fireDraw(){
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for(const r of fire.rings){
+    const a = r.life/r.max;
+    ctx.strokeStyle = r.col; ctx.globalAlpha = a*a*0.75;
+    ctx.lineWidth = r.w*a + 0.5;
+    ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI*2); ctx.stroke();
+  }
+  for(const e of fire.embers){
+    const a = Math.min(1, e.life/e.max);
+    ctx.globalAlpha = a;
+    if(e.streak){
+      ctx.strokeStyle = e.col; ctx.lineWidth = Math.max(1, e.size*a);
+      ctx.beginPath(); ctx.moveTo(e.x, e.y);
+      ctx.lineTo(e.x - e.vx*0.035, e.y - e.vy*0.035); ctx.stroke();
+    } else {
+      const sz = e.size*(0.45+a*0.55)*2;
+      ctx.drawImage(tintedGlow(e.col), e.x-sz, e.y-sz, sz*2, sz*2);
+    }
+  }
+  ctx.restore(); ctx.globalAlpha = 1;
+}
+
+/* the fireball leaves a wake — this is what carries its direction */
+function fireTrail(s, dt){
+  const b = s.bullet;
+  if(b.held || s.mode!=='play') return;
+  const sp = Math.hypot(b.vx,b.vy) || 1;
+  const n = 2 + (Math.random()<0.4 ? 1 : 0);
+  for(let i=0;i<n;i++){
+    const back = Math.random()*10;
+    const jx = (Math.random()-0.5)*7, jy = (Math.random()-0.5)*7;
+    emberAt(b.x - b.vx/sp*back + jx, b.y - b.vy/sp*back + jy,
+            -b.vx*0.10 + (Math.random()-0.5)*40,
+            -b.vy*0.10 + (Math.random()-0.5)*40,
+            0.22 + Math.random()*0.30,
+            2.2 + Math.random()*2.2,
+            Math.random()<0.35 ? '#ff9f43' : '#ffd166', false, -55);
+  }
+}
+
+/* Per-type impact signatures. Each one says something different about what
+   just died, so a kill is readable from the effect alone. */
+function fireImpact(e){
+  const R = () => Math.random();
+  if(e.type === 'drifter'){
+    // POPS. It was a ball of gas: expanding shell, embers fall away and cool.
+    ringAt(e.x, e.y, 46, 0.34, '#ff6b6b', 5);
+    for(let i=0;i<16;i++){
+      const a = R()*Math.PI*2, v = 70+R()*190;
+      emberAt(e.x, e.y, Math.cos(a)*v, Math.sin(a)*v, 0.30+R()*0.40,
+              2.2+R()*2.6, R()<0.5 ? '#ff6b6b' : '#ff9f43', false, 210);
+    }
+  } else if(e.type === 'runner'){
+    // INCINERATED MID-CHARGE. Shards keep going the way it was running.
+    const h = Math.atan2(e.y - (e.__py||e.y), e.x - (e.__px||e.x)) || R()*6.28;
+    ringAt(e.x, e.y, 30, 0.20, '#ffe996', 3);
+    for(let i=0;i<14;i++){
+      const a = h + (R()-0.5)*1.5, v = 240+R()*320;
+      emberAt(e.x, e.y, Math.cos(a)*v, Math.sin(a)*v, 0.16+R()*0.22,
+              2.6+R()*1.8, R()<0.6 ? '#ff9f43' : '#ffe996', true, 40);
+    }
+  } else if(e.type === 'splitter'){
+    // SPLITS EVEN IN DEATH. Two counter-rotating arcs of cold purple fire.
+    ringAt(e.x, e.y, 40, 0.40, '#c86bff', 4);
+    for(let s2=0; s2<2; s2++){
+      const base = s2*Math.PI;
+      for(let i=0;i<9;i++){
+        const a = base + i*0.20, v = 90+i*17;
+        emberAt(e.x + Math.cos(base)*10, e.y + Math.sin(base)*10,
+                Math.cos(a)*v, Math.sin(a)*v, 0.34+R()*0.34,
+                2.4+R()*2.2, i%3 ? '#c86bff' : '#ffd166', false, 90);
+      }
+    }
+  } else if(e.type === 'anchor'){
+    // CHEST BURSTS. Flame licks upward off the wreck; coins come from the sim.
+    ringAt(e.x, e.y, 58, 0.46, '#ffd166', 6);
+    ringAt(e.x, e.y, 34, 0.28, '#ffe996', 3);
+    for(let i=0;i<20;i++){
+      const a = -Math.PI/2 + (R()-0.5)*2.4, v = 60+R()*170;
+      emberAt(e.x + (R()-0.5)*20, e.y + (R()-0.5)*14,
+              Math.cos(a)*v, Math.sin(a)*v, 0.45+R()*0.50,
+              2.6+R()*2.8, R()<0.4 ? '#ff9f43' : '#ffd166', false, -70);
+    }
+  }
+}
+
+function impactScan(s){
+  for(const e of s.enemies){
+    if(e.alive){ e.__px = e.x; e.__py = e.y; continue; }   // remember heading
+    if(e.__fx) continue;
+    e.__fx = true;
+    fireImpact(e);
+  }
+}
+
+/* ------------------------------------------------ state-diff event hooks --- */
+/* The sim never calls audio. We watch it instead. */
+let prev = null, hitstop = 0, chainFlash = 0, bankFlash = 0;
+let playerSpeed = 0, prevPX = null, prevPY = null;
+let lastAimX = 0, lastAimY = 0;      // mirrored for the debug readout
+function snapshot(s){
+  return {kills:s.kills, banked:s.banked, hp:s.player.hp, wave:s.wave, mode:s.mode,
+          shots:s.stats.shots, wall:s.stats.wallBounces, anchor:s.stats.anchorBounces,
+          parries:s.stats.parries, chain:s.chain, coins:s.coins,
+          chests:s.enemies.filter(e=>e.alive && e.type==='anchor').length};
+}
+function fireEvents(s){
+  const now = snapshot(s);
+  if(!prev){ prev = now; return; }
+  if(now.shots   > prev.shots)  Audio2.sFire();
+  if(now.wall    > prev.wall)   Audio2.sBounce(now.wall);
+  if(now.anchor  > prev.anchor){ Audio2.sAnchor(); hitstop = Math.max(hitstop, 0.03); }
+  if(now.chests  < prev.chests){ Audio2.sChestBreak(); hitstop = Math.max(hitstop, 0.10);
+                                 bankFlash = Math.max(bankFlash, 0.45); }
+  if(now.kills   > prev.kills){ Audio2.sKill(now.chain); hitstop = Math.max(hitstop, 0.045);
+                                chainFlash = 0.3; }
+  if(now.parries > prev.parries){ Audio2.sBank(prev.chain);
+                                  if(prev.chain>0){ bankFlash = 0.6; hitstop = Math.max(hitstop,0.09); } }
+  if(now.hp      < prev.hp){ Audio2.sHurt(); hitstop = Math.max(hitstop, 0.13); }
+  if(now.wave    > prev.wave)   Audio2.sWave();
+  if(now.mode === 'dead' && prev.mode !== 'dead') Audio2.sDead();
+  prev = now;
+}
+
+/* --------------------------------------------------------------- render --- */
+function render(s, input, dbg){
+  ctx.save();
+  ctx.fillStyle = COL.bg; ctx.fillRect(0,0,cvs.width,cvs.height);
+
+  const sh = s.fx.shake;
+  const ox = sh ? (Math.random()-0.5)*sh : 0, oy = sh ? (Math.random()-0.5)*sh : 0;
+  ctx.translate(ox, oy);
+
+  drawArena(s);
+  drawLanes(s, input);
+  drawEnemies(s);
+  drawTrail(s);
+  fireDraw();
+  drawActors(s, input);
+  drawFx(s);
+
+  ctx.restore();
+
+  if(s.fx.flash>0){ ctx.fillStyle = `rgba(255,59,59,${s.fx.flash*0.35})`; ctx.fillRect(0,0,A,A); }
+  if(bankFlash>0){ ctx.fillStyle = `rgba(255,209,102,${bankFlash*0.16})`; ctx.fillRect(0,0,A,A); }
+
+  crtPass();
+  drawTouchUI(s);
+  drawHUD(s);
+  if(s.mode==='mutate') drawMutate(s, input);
+  if(s.mode==='dead')   drawDead(s);
+  if(dbg)               drawDebug(s);
+}
+
+function drawArena(s){
+  // floor
+  if(SPR.floor){
+    const t = SPR.floor.width*PX;
+    for(let y=0;y<A;y+=t) for(let x=0;x<A;x+=t) ctx.drawImage(SPR.floor,x,y,t,t);
+  } else { ctx.fillStyle = COL.arena; ctx.fillRect(0,0,A,A); }
+
+  // chain-driven arena pulse: the border brightens with unbanked greed
+  const heat = Math.min(1, s.chain/14);
+  ctx.strokeStyle = `rgba(${255},${209-60*heat|0},${102-60*heat|0},${0.25+0.65*heat})`;
+  ctx.lineWidth = 2 + 3*heat;
+  ctx.strokeRect(1,1,A-2,A-2);
+  if(heat>0.05){
+    ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.globalAlpha = heat*0.25;
+    ctx.strokeStyle = COL.bullet; ctx.lineWidth = 10; ctx.strokeRect(3,3,A-6,A-6);
+    ctx.restore();
+  }
+}
+
+function drawLanes(s, input){
+  // LIVE lane — always on, dim. Pillar 2: you are never killed by a bullet you
+  // could not see coming.
+  if(!s.bullet.held && s.mode==='play' && !has(s,'magnet')){
+    const b0 = s.bullet;
+    const segs = traceBullet(s, b0.x, b0.y, Math.atan2(b0.vy,b0.vx),
+                             CONFIG.LIVE_PREVIEW_BOUNCES, CONFIG.LIVE_PREVIEW_MAXLEN);
+    ctx.save();
+    ctx.strokeStyle='rgba(255,209,102,0.15)'; ctx.lineWidth=1.5; ctx.setLineDash([3,9]);
+    strokeSegs(segs); ctx.restore();
+  }
+  // AIM preview — perfect information before the trigger
+  if(s.aiming && s.bullet.held && s.mode==='play'){
+    const ang = Math.atan2(input.aimY - s.player.y, input.aimX - s.player.x);
+    const segs = traceBullet(s, s.player.x, s.player.y, ang);
+    const lying = has(s,'magnet');
+    ctx.save();
+    ctx.strokeStyle = lying ? 'rgba(255,209,102,0.30)' : 'rgba(255,209,102,0.60)';
+    ctx.lineWidth = lying ? 1.5 : 2;
+    if(lying) ctx.setLineDash([6,7]);
+    strokeSegs(segs);
+    ctx.restore();
+  }
+}
+function strokeSegs(segs){
+  for(const seg of segs){
+    if(seg.length<2) continue;
+    ctx.beginPath(); ctx.moveTo(seg[0].x, seg[0].y);
+    for(let i=1;i<seg.length;i++) ctx.lineTo(seg[i].x, seg[i].y);
+    ctx.stroke();
+  }
+}
+
+function drawEnemies(s){
+  for(const e of s.enemies){
+    if(!e.alive) continue;
+    const flash = e.hitFlash>0;
+    if(e.type==='anchor'){
+      const name = 'chest_'+Math.max(1,Math.min(3,e.hp));
+      // gold glow rises as it cracks open — a nearly-broken chest is visibly ripe
+      glowAt(e.x, e.y, e.r*3.4, 0.13 + 0.10*(1 - e.hp/CONFIG.ANCHOR_HP), COL.bullet);
+      if(!spr(name, e.x, e.y)){
+        ctx.strokeStyle = flash ? '#fff' : COL.bullet; ctx.lineWidth = 3+4*(e.hp/CONFIG.ANCHOR_HP);
+        ctx.beginPath(); ctx.arc(e.x,e.y,e.r,0,Math.PI*2); ctx.stroke();
+      }
+      if(flash){ ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=0.8;
+        spr(name, e.x, e.y); ctx.restore(); }
+    } else {
+      const anim = e.type==='runner'   ? 'runner_run'
+                 : e.type==='splitter' ? 'splitter_idle' : 'drifter_idle';
+      const still= e.type==='runner' ? 'runner' : e.type==='splitter' ? 'splitter' : 'drifter';
+      // facing: runners point at YOU (they hunt), everything else points where
+      // it is actually travelling — which is what you need to read to lead a shot
+      const dir = e.type==='runner'
+        ? dir8(s.player.x-e.x, s.player.y-e.y)
+        : dir8(e.vx, e.vy);
+      const tint = e.type==='runner' ? COL.runner : e.type==='splitter' ? COL.splitter : COL.drifter;
+      // drifters animate faster the faster they travel, so speed is readable too
+      const rate = e.type==='drifter'
+        ? 0.6 + Math.hypot(e.vx,e.vy)/CONFIG.DRIFTER_SPEED*0.8 : 1;
+      const ph = (e.phase||0)/(Math.PI*2);
+      glowAt(e.x, e.y, e.r*3.0, 0.11, tint);
+      if(!sprAnim(anim, e.x, e.y, ph, dir, rate) && !spr(still, e.x, e.y, 0)){
+        ctx.fillStyle = tint;
+        ctx.beginPath(); ctx.arc(e.x,e.y,e.r,0,Math.PI*2); ctx.fill();
+      }
+    }
+  }
+}
+
+function drawTrail(s){
+  const b = s.bullet;
+  if(b.held || b.trail.length<2) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for(let i=1;i<b.trail.length;i++){
+    const a0=b.trail[i-1], a1=b.trail[i];
+    if(!a0||!a1) continue;
+    const f = i/b.trail.length;
+    ctx.strokeStyle = `rgba(255,209,102,${f*0.55})`;
+    ctx.lineWidth = 1 + f*4;
+    ctx.beginPath(); ctx.moveTo(a0.x,a0.y); ctx.lineTo(a1.x,a1.y); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawActors(s, input){
+  const p = s.player, b = s.bullet;
+
+  // catch field
+  if(s.catching){
+    const a = 0.35+0.5*(s.catchMeter/CONFIG.CATCH_MAX);
+    ctx.strokeStyle = `rgba(255,209,102,${a})`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(p.x,p.y,parryRadius(s),0,Math.PI*2); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,209,102,0.06)'; ctx.fill();
+  } else if(!b.held){
+    ctx.strokeStyle='rgba(255,255,255,0.06)'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.arc(p.x,p.y,parryRadius(s),0,Math.PI*2); ctx.stroke();
+  }
+
+  // player — brace beats walk beats idle, so the most important state always wins
+  const blink = p.iframe>0 && Math.floor(p.iframe*20)%2===0;
+  if(!blink){
+    glowAt(p.x, p.y, 58, s.catching ? 0.20 : 0.13, s.catching ? COL.bullet : COL.player);
+    let anim='player_idle', rate=1;
+    if(s.catching) anim='player_brace';
+    else if(playerSpeed > 24){
+      anim='player_walk';
+      rate = Math.max(0.6, Math.min(1.7, playerSpeed/CONFIG.PLAYER_SPEED));
+    }
+    // You face the MOUSE, not your feet. The muzzle previews where the shot
+    // goes, which is the most useful thing this sprite can tell you — and it
+    // stays true while strafing, which facing-by-movement would not.
+    const dir = dir8(input.aimX - p.x, input.aimY - p.y);
+    lastAimX = input.aimX; lastAimY = input.aimY;
+    if(!sprAnim(anim, p.x, p.y, 0, dir, rate) && !spr('player', p.x, p.y)){
+      ctx.fillStyle = COL.player;
+      ctx.beginPath(); ctx.arc(p.x,p.y,CONFIG.PLAYER_R,0,Math.PI*2); ctx.fill();
+    }
+  }
+
+  // the fireball — the one thing that always wins the read.
+  // The sprite's white-hot core is sized to the ACTUAL hitbox; the flame licks
+  // past it in cooler colours. Ambiguous hitboxes would break the whole design.
+  const br = bulletRadius(s);
+  const bx = b.held ? p.x : b.x, by = b.held ? p.y - CONFIG.PLAYER_R - br - 5 : b.y;
+  const scale = br/CONFIG.BULLET_R;
+  glowAt(bx, by, 40+br*8, 0.42, '#ff9f43');
+  glowAt(bx, by, 22+br*4, 0.55, COL.bullet);
+  if(SPR.fireball && ANIM.fireball){
+    const a = ANIM.fireball, fw = SPR.fireball.height;
+    const idx = Math.floor(animT*a.fps) % a.n;
+    const dw = fw*PX*scale*0.82;
+    ctx.drawImage(SPR.fireball, idx*fw,0,fw,fw,
+                  Math.round(bx-dw/2), Math.round(by-dw/2), dw, dw);
+  } else if(SPR.bullet){
+    const w = SPR.bullet.width*PX*scale;
+    ctx.drawImage(SPR.bullet, Math.round(bx-w/2), Math.round(by-w/2), w, w);
+  } else {
+    ctx.fillStyle = COL.bullet;
+    ctx.beginPath(); ctx.arc(bx,by,br,0,Math.PI*2); ctx.fill();
+  }
+}
+
+function drawFx(s){
+  // coins — drawn opaque and under the additive pass so they read as objects,
+  // not as glow. They must never be mistaken for the bullet.
+  for(const q of s.fx.coins){
+    const a = Math.min(1, q.life/0.45);
+    ctx.globalAlpha = a;
+    const squash = Math.abs(Math.cos(q.spin));         // cheap spin: squash on X
+    if(SPR.coin){
+      const w = Math.max(2, SPR.coin.width*PX*squash), h = SPR.coin.height*PX;
+      ctx.drawImage(SPR.coin, Math.round(q.x-w/2), Math.round(q.y-h/2), w, h);
+    } else {
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(q.x-3*squash, q.y-3, 6*squash, 6);
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  ctx.save(); ctx.globalCompositeOperation='lighter';
+  for(const q of s.fx.coins){                          // small sparkle on top
+    ctx.globalAlpha = Math.min(0.5, q.life*0.5);
+    ctx.drawImage(tintedGlow('#ffd166'), q.x-9, q.y-9, 18, 18);
+  }
+  ctx.globalAlpha = 1;
+  for(const q of s.fx.parts){
+    ctx.globalAlpha = Math.max(0, q.life/q.max);
+    if(SPR.spark){
+      const sz = 3 + 5*(q.life/q.max);
+      ctx.drawImage(tintedGlow(q.col), q.x-sz, q.y-sz, sz*2, sz*2);
+    } else { ctx.fillStyle=q.col; ctx.fillRect(q.x-1.5,q.y-1.5,3,3); }
+  }
+  ctx.restore();
+  ctx.globalAlpha=1;
+  ctx.font = 'bold 15px '+FONT_UI; ctx.textAlign='center';
+  for(const q of s.fx.pops){
+    ctx.globalAlpha = Math.min(1, q.life);
+    ctx.fillStyle = '#ffd166'; ctx.fillText(q.text, q.x, q.y);
+  }
+  ctx.globalAlpha=1; ctx.textAlign='left';
+}
+
+/* CRT / scanline pass. Cheap, and it does more for "shipped game" feel than
+   any individual sprite. */
+let scanCanvas = null;
+function crtPass(){
+  if(!scanCanvas){
+    scanCanvas = document.createElement('canvas');
+    scanCanvas.width = 4; scanCanvas.height = 4;
+    const g = scanCanvas.getContext('2d');
+    g.fillStyle = 'rgba(0,0,0,0.16)'; g.fillRect(0,0,4,1);
+    g.fillStyle = 'rgba(0,0,0,0.07)'; g.fillRect(0,2,4,1);
+  }
+  const pat = ctx.createPattern(scanCanvas,'repeat');
+  ctx.save(); ctx.fillStyle = pat; ctx.fillRect(0,0,A,A);
+  const v = ctx.createRadialGradient(A/2,A/2,A*0.32, A/2,A/2,A*0.78);
+  v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,'rgba(0,0,0,0.55)');
+  ctx.fillStyle = v; ctx.fillRect(0,0,A,A);
+  ctx.restore();
+}
+
+/* ------------------------------------------------------------------ HUD --- */
+const FONT_DISP = '"PressStart2P", "Chakra Petch", ui-monospace, monospace';
+const FONT_UI   = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+
+/* Mobile HUD: a thin overlay strip on the arena instead of a side panel, so the
+   playfield keeps the whole screen. Everything here is glanceable — no reading. */
+function drawHUDMobile(s){
+  ctx.save();
+  const g = ctx.createLinearGradient(0,0,0,64);
+  g.addColorStop(0,'rgba(8,9,12,0.86)'); g.addColorStop(1,'rgba(8,9,12,0)');
+  ctx.fillStyle = g; ctx.fillRect(0,0,A,64);
+
+  for(let i=0;i<CONFIG.PLAYER_HP;i++){
+    ctx.fillStyle = i < s.player.hp ? COL.bad : '#2a3040';
+    ctx.beginPath(); ctx.arc(16+i*20, 20, 7, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.font='11px '+FONT_UI; ctx.fillStyle=COL.dim;
+  ctx.fillText('W'+s.wave, 16, 46);
+  ctx.textAlign='center';
+  ctx.font='14px '+FONT_DISP; ctx.fillStyle=COL.hud;
+  ctx.fillText(String(s.score), A/2, 26);
+  if(s.chain>0){
+    ctx.font='12px '+FONT_DISP; ctx.fillStyle = s.chain>=5?COL.good:COL.bullet;
+    ctx.fillText('x'+s.chain+'  →  +'+Math.round(CONFIG.BANK_MULT*s.chain*s.chain), A/2, 46);
+  }
+  ctx.textAlign='right';
+  ctx.font='10px '+FONT_UI; ctx.fillStyle=COL.dim;
+  ctx.fillText(s.mods.length? s.mods.length+' MUT' : '', A-16, 46);
+  ctx.textAlign='left';
+
+  // meters, top-right, small
+  const mx = A-116, mw = 100;
+  ctx.fillStyle='#2a3040'; ctx.fillRect(mx,14,mw,6);
+  ctx.fillStyle = s.aim>0.4?COL.bullet:'#ff6b6b';
+  ctx.fillRect(mx,14,mw*(s.aim/CONFIG.AIM_MAX),6);
+  ctx.fillStyle='#2a3040'; ctx.fillRect(mx,24,mw,6);
+  ctx.fillStyle = s.catchMeter>=CONFIG.CATCH_COST?COL.anchor:'#ff6b6b';
+  ctx.fillRect(mx,24,mw*(s.catchMeter/CONFIG.CATCH_MAX),6);
+  ctx.fillStyle='#f2efe6';
+  ctx.fillRect(mx+mw*(CONFIG.CATCH_COST/CONFIG.CATCH_MAX)-1, 22, 2, 10);
+  ctx.restore();
+}
+
+function drawHUD(s){
+  if(TOUCH){ drawHUDMobile(s); return; }
+  const x = A + 20, W = cvs.width - A;
+  ctx.fillStyle = '#0d0f14'; ctx.fillRect(A, 0, W, cvs.height);
+  ctx.strokeStyle = COL.wall; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(A+0.5,0); ctx.lineTo(A+0.5,cvs.height); ctx.stroke();
+
+  ctx.fillStyle = COL.hud; ctx.font = '16px '+FONT_DISP;
+  ctx.fillText('RICOCHET', x, 42);
+  ctx.font = '10px '+FONT_UI; ctx.fillStyle = COL.dim;
+  ctx.fillText('one bullet · it kills everyone', x, 60);
+
+  let y = 100;
+  ctx.font='10px '+FONT_UI; ctx.fillStyle=COL.dim; ctx.fillText('LIVES', x, y); y+=20;
+  for(let i=0;i<CONFIG.PLAYER_HP;i++){
+    const alive = i < s.player.hp;
+    ctx.fillStyle = alive ? COL.bad : '#2a3040';
+    ctx.beginPath(); ctx.arc(x+9+i*24, y-4, 8, 0, Math.PI*2); ctx.fill();
+    if(alive){ ctx.save(); ctx.globalCompositeOperation='lighter';
+      glowAt(x+9+i*24, y-4, 30, 0.25, COL.bad); ctx.restore(); }
+  }
+  y += 36;
+
+  const row=(label,val,col)=>{
+    ctx.fillStyle=COL.dim; ctx.font='10px '+FONT_UI; ctx.fillText(label,x,y);
+    ctx.fillStyle=col||COL.hud; ctx.font='13px '+FONT_DISP; ctx.fillText(val,x,y+24);
+    y+=52;
+  };
+  row('WAVE', String(s.wave));
+  row('SCORE', String(s.score));
+
+  // chain — the greed meter
+  ctx.fillStyle=COL.dim; ctx.font='10px '+FONT_UI; ctx.fillText('CHAIN (unbanked)', x, y);
+  const cflash = chainFlash>0 ? 1 : 0;
+  ctx.fillStyle = s.chain>=5 ? COL.good : (cflash? '#fff' : COL.hud);
+  ctx.font='13px '+FONT_DISP;
+  ctx.fillText(s.chain>0 ? 'x'+s.chain : '--', x, y+24);
+  ctx.font='10px '+FONT_UI;
+  ctx.fillStyle = s.chain>0 ? COL.bullet : '#3a3f4b';
+  ctx.fillText(s.chain>0 ? 'catch to bank +'+Math.round(CONFIG.BANK_MULT*s.chain*s.chain)
+                         : 'kills build it · a hit loses it', x, y+40);
+  y += 68;
+
+  meter('AIM',  s.aim/CONFIG.AIM_MAX, s.aim>0.4?COL.bullet:'#ff6b6b');
+  meter('CATCH', s.catchMeter/CONFIG.CATCH_MAX,
+        s.catchMeter>=CONFIG.CATCH_COST?COL.anchor:'#ff6b6b',
+        CONFIG.CATCH_COST/CONFIG.CATCH_MAX);
+  function meter(label, frac, col, mark){
+    ctx.fillStyle=COL.dim; ctx.font='10px '+FONT_UI; ctx.fillText(label,x,y); y+=8;
+    ctx.fillStyle='#2a3040'; ctx.fillRect(x,y,190,8);
+    ctx.fillStyle=col; ctx.fillRect(x,y,190*frac,8);
+    if(mark!=null){ ctx.fillStyle='#f2efe6'; ctx.fillRect(x+190*mark-1, y-2, 2, 12); }
+    y += 28;
+  }
+
+  y += 4;
+  ctx.fillStyle=COL.dim; ctx.font='10px '+FONT_UI; ctx.fillText('MUTATIONS', x, y); y+=18;
+  if(s.mods.length===0){ ctx.fillStyle='#3a3f4b'; ctx.fillText('none yet', x, y); y+=16; }
+  for(const id of s.mods){
+    const m = MUTATIONS.find(q=>q.id===id);
+    const accent = m.axis==='+legible' ? COL.anchor : COL.runner;
+    mutIcon(m.id, x+7, y-4, 9, accent);
+    ctx.fillStyle=accent; ctx.font='10px '+FONT_UI; ctx.fillText(m.name, x+20, y); y+=17;
+  }
+
+  ctx.fillStyle='#3a3f4b'; ctx.font='9px '+FONT_UI;
+  ctx.fillText('seed '+s.seed, x, cvs.height-30);
+  ctx.fillText('M mute · F1 debug · R restart', x, cvs.height-16);
+}
+
+/* Procedural mutation glyphs — geometric, on-palette, no external icon pack
+   needed. See ASSETS.md for the game-icons.net upgrade path. */
+function mutIcon(id, cx, cy, r, col){
+  ctx.save(); ctx.translate(cx,cy);
+  ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineWidth=1.6;
+  const c=(x,y,rr)=>{ctx.beginPath();ctx.arc(x,y,rr,0,Math.PI*2);ctx.stroke();};
+  switch(id){
+    case 'heavy':     ctx.beginPath();ctx.arc(0,0,r*0.75,0,Math.PI*2);ctx.fill(); break;
+    case 'overclock': ctx.beginPath();ctx.moveTo(-r*0.2,-r);ctx.lineTo(r*0.5,-r*0.1);
+                      ctx.lineTo(0,-r*0.1);ctx.lineTo(r*0.2,r);ctx.lineTo(-r*0.5,r*0.1);
+                      ctx.lineTo(0,r*0.1);ctx.closePath();ctx.fill(); break;
+    case 'phase':     ctx.setLineDash([2,2]); c(0,0,r*0.8); ctx.setLineDash([]);
+                      ctx.fillRect(-1,-r,2,r*2); break;
+    case 'spin':      ctx.beginPath();ctx.arc(0,0,r*0.75,0.6,5.2);ctx.stroke();
+                      ctx.beginPath();ctx.moveTo(r*0.5,-r*0.6);ctx.lineTo(r*0.9,-r*0.1);
+                      ctx.lineTo(r*0.2,-r*0.1);ctx.closePath();ctx.fill(); break;
+    case 'magnet':    ctx.beginPath();ctx.arc(0,r*0.2,r*0.7,Math.PI,0);ctx.stroke();
+                      ctx.fillRect(-r*0.85,r*0.2,r*0.35,r*0.6);
+                      ctx.fillRect(r*0.5,r*0.2,r*0.35,r*0.6); break;
+    case 'longarm':   c(0,0,r*0.85); ctx.beginPath();ctx.arc(0,0,r*0.35,0,Math.PI*2);ctx.fill(); break;
+    case 'resonance': ctx.beginPath();
+                      for(let i=-r;i<=r;i++) ctx.lineTo(i, Math.sin(i/r*Math.PI*2)*r*0.55);
+                      ctx.stroke(); break;
+    case 'vampire':   ctx.beginPath();ctx.moveTo(0,r*0.8);
+                      ctx.bezierCurveTo(-r*1.2,-r*0.2,-r*0.4,-r,0,-r*0.35);
+                      ctx.bezierCurveTo(r*0.4,-r,r*1.2,-r*0.2,0,r*0.8);ctx.fill(); break;
+    case 'anchorbane':c(0,0,r*0.8);
+                      ctx.beginPath();ctx.moveTo(-r,-r);ctx.lineTo(r,r);ctx.stroke(); break;
+  }
+  ctx.restore();
+}
+
+/* -------------------------------------------------------------- screens --- */
+function drawTitle(seed){
+  ctx.fillStyle = COL.bg; ctx.fillRect(0,0,cvs.width,cvs.height);
+  drawArena({chain:0, fx:{shake:0}});
+  ctx.fillStyle='rgba(10,11,14,0.72)'; ctx.fillRect(0,0,A,A);
+
+  const t = performance.now()/1000;
+  ctx.textAlign='center';
+  glowAt(A/2, 210, 420, 0.16, COL.bullet);
+  ctx.fillStyle = COL.hud; ctx.font='40px '+FONT_DISP;
+  ctx.fillText('RICOCHET', A/2, 220);
+  ctx.fillStyle = COL.bullet; ctx.font='11px '+FONT_UI;
+  ctx.fillText('ONE BULLET.  IT NEVER STOPS.  IT DOESN\'T CARE WHOSE SIDE YOU\'RE ON.', A/2, 252);
+
+  // a live demo bullet orbiting behind the title, so the core idea is shown
+  const bx = A/2 + Math.cos(t*1.1)*180, by = 400 + Math.sin(t*2.2)*90;
+  glowAt(bx,by,44,0.6,COL.bullet);
+  if(SPR.bullet) ctx.drawImage(SPR.bullet, bx-8, by-8, 16,16);
+
+  const lines = TOUCH ? [
+    ['LEFT THUMB',   'move — the stick appears where you touch'],
+    ['RIGHT THUMB',  'drag to aim, release to fire'],
+    ['RIGHT THUMB',  'hold while the ball is out = catch it'],
+    ['',             'one thumb, two jobs — never both at once'],
+  ] : [
+    ['HOLD  MOUSE',  'aim — time slows, the path is shown'],
+    ['RELEASE',      'fire'],
+    ['HOLD  SPACE',  'raise the catch field — banks your chain'],
+    ['W A S D',      'move'],
+  ];
+  ctx.font='11px '+FONT_UI;
+  let y = 470;
+  for(const [k,v] of lines){
+    ctx.textAlign='right'; ctx.fillStyle=COL.hud;   ctx.fillText(k, A/2-16, y);
+    ctx.textAlign='left';  ctx.fillStyle=COL.dim;   ctx.fillText(v, A/2+16, y);
+    y += 22;
+  }
+  ctx.textAlign='center';
+  ctx.fillStyle = Math.floor(t*2)%2 ? COL.bullet : COL.dim;
+  ctx.font='14px '+FONT_DISP;
+  ctx.fillText(TOUCH ? 'TAP  TO  START' : 'PRESS  ENTER', A/2, 620);
+  ctx.fillStyle='#3a3f4b'; ctx.font='9px '+FONT_UI;
+  ctx.fillText('seed '+seed, A/2, 660);
+  ctx.textAlign='left';
+  crtPass();
+  if(!TOUCH) drawHUDPlaceholder();
+}
+function drawHUDPlaceholder(){
+  const x=A+20;
+  ctx.fillStyle='#0d0f14'; ctx.fillRect(A,0,cvs.width-A,cvs.height);
+  ctx.strokeStyle=COL.wall; ctx.beginPath(); ctx.moveTo(A+0.5,0); ctx.lineTo(A+0.5,cvs.height); ctx.stroke();
+  ctx.fillStyle=COL.hud; ctx.font='16px '+FONT_DISP; ctx.fillText('RICOCHET', x, 42);
+  ctx.fillStyle=COL.dim; ctx.font='10px '+FONT_UI;
+  ctx.fillText('one bullet · it kills everyone', x, 60);
+  const tips = [
+    '', 'THE IDEA', '',
+    'Your bullet never despawns.',
+    'It bounces forever and it',
+    'kills you too.',
+    '', 'The arena is square, so',
+    'clean angles trace closed',
+    'orbits. 45° gives a diamond',
+    'that runs and runs.',
+    '', 'You are not picking a shot.',
+    'You are picking an orbit.',
+    '', 'CHESTS', '',
+    'Chests reflect your bullet and',
+    'spill coins when they do.',
+    '', 'But each bounce also breaks',
+    'one. Three payouts, then the',
+    'mirror is gone for good.',
+    '', 'Cash it in, or keep the',
+    'angle it was giving you?',
+  ];
+  let y=104;
+  for(const l of tips){
+    if(l==='THE IDEA'||l==='ANCHORS'){ ctx.fillStyle=COL.bullet; ctx.font='10px '+FONT_UI; }
+    else { ctx.fillStyle=COL.dim; ctx.font='10px '+FONT_UI; }
+    ctx.fillText(l, x, y); y+=15;
+  }
+}
+
+function drawMutate(s, input){
+  ctx.fillStyle='rgba(10,11,14,0.90)'; ctx.fillRect(0,0,A,A);
+  ctx.textAlign='center';
+  ctx.fillStyle=COL.hud; ctx.font='20px '+FONT_DISP;
+  ctx.fillText('WAVE '+s.wave+' CLEAR', A/2, 128);
+  ctx.font='11px '+FONT_UI; ctx.fillStyle=COL.dim;
+  ctx.fillText('every mutation trades LEGIBILITY for COVERAGE. pick your poison.', A/2, 156);
+
+  const cw=200, gap=20, total=s.offers.length*cw+(s.offers.length-1)*gap;
+  const sx=(A-total)/2, by=230, ch=230;
+  s.offers.forEach((m,i)=>{
+    const bx = sx+i*(cw+gap);
+    const accent = m.axis==='+legible' ? COL.anchor : COL.runner;
+    const hover = input.aimX>=bx && input.aimX<=bx+cw && input.aimY>=by && input.aimY<=by+ch;
+    ctx.fillStyle = hover ? '#191d27' : '#12151c'; ctx.fillRect(bx,by,cw,ch);
+    ctx.strokeStyle=accent; ctx.lineWidth = hover?3:2; ctx.strokeRect(bx,by,cw,ch);
+    if(hover) glowAt(bx+cw/2, by+ch/2, cw*1.5, 0.10, accent);
+    mutIcon(m.id, bx+cw/2, by+46, 17, accent);
+    ctx.fillStyle=accent; ctx.font='12px '+FONT_DISP;
+    ctx.fillText(m.name, bx+cw/2, by+92);
+    ctx.fillStyle=COL.dim; ctx.font='9px '+FONT_UI;
+    ctx.fillText(m.axis, bx+cw/2, by+110);
+    ctx.fillStyle=COL.hud; ctx.font='11px '+FONT_UI;
+    wrapText(m.desc, bx+cw/2, by+142, cw-28, 16);
+    ctx.fillStyle=accent; ctx.font='11px '+FONT_DISP;
+    ctx.fillText('['+(i+1)+']', bx+cw/2, by+ch-18);
+  });
+  ctx.textAlign='left';
+}
+
+function drawDead(s){
+  ctx.fillStyle='rgba(10,11,14,0.92)'; ctx.fillRect(0,0,A,A);
+  ctx.textAlign='center';
+  ctx.fillStyle=COL.bad; ctx.font='30px '+FONT_DISP;
+  ctx.fillText('DEAD', A/2, 200);
+  ctx.fillStyle=COL.dim; ctx.font='12px '+FONT_UI;
+  ctx.fillText('killed by '+(s.lastCause||'?'), A/2, 232);
+
+  const rows = [
+    ['WAVE',        String(s.wave)],
+    ['SCORE',       String(s.score)],
+    ['BEST CHAIN',  'x'+s.bestChain],
+    ['BANKED',      String(s.banked)],
+    ['COINS',       String(s.coins)],
+    ['KILLS',       String(s.kills)],
+    ['CATCHES',     String(s.stats.parries)],
+    ['SHOTS',       String(s.stats.shots)],
+    ['SELF-HITS',   String(s.stats.selfHits)],
+    ['TIME',        s.t.toFixed(0)+'s'],
+  ];
+  let y = 290;
+  for(const [k,v] of rows){
+    ctx.textAlign='right'; ctx.fillStyle=COL.dim;  ctx.font='11px '+FONT_UI;
+    ctx.fillText(k, A/2-14, y);
+    ctx.textAlign='left';  ctx.fillStyle=COL.hud;  ctx.font='11px '+FONT_DISP;
+    ctx.fillText(v, A/2+14, y);
+    y += 26;
+  }
+  ctx.textAlign='center';
+  ctx.fillStyle = Math.floor(performance.now()/400)%2 ? COL.bullet : COL.dim;
+  ctx.font='13px '+FONT_DISP;
+  ctx.fillText(TOUCH ? 'TAP  TO  RETRY' : 'PRESS  R', A/2, y+34);
+  ctx.textAlign='left';
+}
+
+function drawDebug(s){
+  const b=s.bullet;
+  const lines=[
+    'seed '+s.seed, 't '+s.t.toFixed(2)+'  wave '+s.wave+'  waveT '+s.waveT.toFixed(1),
+    'bullet '+(b.held?'HELD':'LIVE')+(b.armed===false?' UNARMED':'')+
+      '  ang '+(Math.atan2(b.vy,b.vx)*180/Math.PI).toFixed(1)+'°',
+    'speed '+Math.hypot(b.vx,b.vy).toFixed(0)+'  r '+bulletRadius(s).toFixed(1),
+    'bounces '+b.bounces+'  wall '+s.stats.wallBounces+'  anchor '+s.stats.anchorBounces,
+    'enemies '+s.enemies.filter(e=>e.alive).length,
+    'chain '+s.chain+'  best '+s.bestChain+'  banked '+s.banked,
+    'catch '+s.catchMeter.toFixed(2)+(s.catching?' UP':'')+'  aim '+s.aim.toFixed(2),
+    'sprites '+(spritesReady?'ok':'FALLBACK('+spriteFails+' missing)')+
+      '  audio '+(Audio2.started?(Audio2.on?'on':'muted'):'idle'),
+    'animT '+animT.toFixed(2)+'  pspeed '+playerSpeed.toFixed(0)+
+      '  pose '+(s.catching?'brace':playerSpeed>24?'walk':'idle')+
+      '  face '+['E','SE','S','SW','W','NW','N','NE'][dir8(lastAimX-s.player.x, lastAimY-s.player.y)],
+    'fps '+fps.toFixed(0)+'  hitstop '+hitstop.toFixed(3),
+  ];
+  ctx.fillStyle='rgba(0,0,0,0.78)'; ctx.fillRect(8,8,268,lines.length*15+14);
+  ctx.fillStyle='#4ade80'; ctx.font='10px '+FONT_UI;
+  lines.forEach((l,i)=>ctx.fillText(l,16,26+i*15));
+}
+
+function wrapText(text,cx,cy,maxW,lh){
+  const words=text.split(' '); let line='', y=cy;
+  for(const w of words){
+    const test = line? line+' '+w : w;
+    if(ctx.measureText(test).width>maxW && line){ ctx.fillText(line,cx,y); line=w; y+=lh; }
+    else line=test;
+  }
+  if(line) ctx.fillText(line,cx,y);
+}
+
+/* --------------------------------------------------------- input + loop --- */
+const keys={};
+const input={up:false,down:false,left:false,right:false,
+  aimHeld:false, aimX:A/2, aimY:0, firePressed:false, parryHeld:false, rmb:false};
+let debug=false, fps=60, appMode='title';
+let seed = Math.floor(Math.random()*1e9);
+let state = newState(seed);
+
+function startRun(){
+  seed = Math.floor(Math.random()*1e9);
+  state = newState(seed);
+  prev = null; hitstop = 0; bankFlash = 0; chainFlash = 0;
+  playerSpeed = 0; prevPX = null; prevPY = null;
+  fire.embers.length = 0; fire.rings.length = 0;
+  appMode = 'game';
+}
+
+addEventListener('keydown', e=>{
+  keys[e.code]=true;
+  if(e.code==='Space') e.preventDefault();
+  Audio2.init();
+  if(appMode==='title'){
+    if(e.code==='Enter'||e.code==='NumpadEnter'||e.code==='Space'){ Audio2.sPick(); startRun(); }
+    return;
+  }
+  if(e.code==='KeyR'){ Audio2.sUI(); startRun(); }
+  if(e.code==='KeyM'){ Audio2.toggle(); }
+  if(e.code==='F1'){ debug=!debug; e.preventDefault(); }
+  if(state.mode==='mutate'){
+    const i = {Digit1:0,Digit2:1,Digit3:2}[e.code];
+    if(i!==undefined && state.offers[i]){ Audio2.sPick(); chooseMutation(state,i); }
+  }
+});
+addEventListener('keyup', e=>{ keys[e.code]=false; });
+
+cvs.addEventListener('mousemove', e=>{
+  const r=cvs.getBoundingClientRect();
+  input.aimX=(e.clientX-r.left)*(cvs.width/r.width);
+  input.aimY=(e.clientY-r.top)*(cvs.height/r.height);
+});
+cvs.addEventListener('mousedown', e=>{
+  Audio2.init();
+  if(appMode==='title'){ if(e.button===0){ Audio2.sPick(); startRun(); } return; }
+  if(e.button===0){
+    if(state.mode==='mutate'){
+      const cw=200,gap=20,total=state.offers.length*cw+(state.offers.length-1)*gap;
+      const sx=(A-total)/2, by=230, ch=230;
+      state.offers.forEach((m,i)=>{
+        const bx=sx+i*(cw+gap);
+        if(input.aimX>=bx&&input.aimX<=bx+cw&&input.aimY>=by&&input.aimY<=by+ch){
+          Audio2.sPick(); chooseMutation(state,i);
+        }
+      });
+    } else input.aimHeld = true;
+  }
+  if(e.button===2) input.rmb = true;
+});
+addEventListener('mouseup', e=>{
+  if(e.button===0 && input.aimHeld){ input.aimHeld=false; input.fireQueued=true; }
+  if(e.button===2) input.rmb=false;
+});
+cvs.addEventListener('contextmenu', e=>e.preventDefault());
+
+/* ------------------------------------------------------- touch handlers --- */
+function mutateHit(px, py){
+  const cw=200, gap=20, total=state.offers.length*cw+(state.offers.length-1)*gap;
+  const sx=(A-total)/2, by=230, ch=230;
+  for(let i=0;i<state.offers.length;i++){
+    const bx = sx+i*(cw+gap);
+    if(px>=bx && px<=bx+cw && py>=by && py<=by+ch) return i;
+  }
+  return -1;
+}
+
+function onTouchStart(e){
+  e.preventDefault();
+  Audio2.init();
+  for(const t of e.changedTouches){
+    const p = toCanvas(t);
+
+    if(appMode==='title'){ Audio2.sPick(); startRun(); return; }
+    if(state.mode==='dead'){ Audio2.sUI(); startRun(); return; }
+    if(state.mode==='mutate'){
+      const i = mutateHit(p.x, p.y);
+      if(i >= 0){ Audio2.sPick(); chooseMutation(state, i); }
+      return;
+    }
+    // left half moves, right half acts. Whichever is free takes the touch.
+    const wantMove = p.x < cvs.width*0.5;
+    const m = touchState.move, a = touchState.act;
+    if(wantMove && m.id === null){
+      m.id = t.identifier; m.ox=p.x; m.oy=p.y; m.x=p.x; m.y=p.y; m.dx=0; m.dy=0;
+    } else if(!wantMove && a.id === null){
+      a.id = t.identifier; a.ox=p.x; a.oy=p.y; a.x=p.x; a.y=p.y; a.dx=0; a.dy=0;
+      a.live = true; a.wasHeld = state.bullet.held;
+    } else if(m.id === null){
+      m.id = t.identifier; m.ox=p.x; m.oy=p.y; m.x=p.x; m.y=p.y; m.dx=0; m.dy=0;
+    } else if(a.id === null){
+      a.id = t.identifier; a.ox=p.x; a.oy=p.y; a.x=p.x; a.y=p.y; a.dx=0; a.dy=0;
+      a.live = true; a.wasHeld = state.bullet.held;
+    }
+  }
+}
+
+function onTouchMove(e){
+  e.preventDefault();
+  for(const t of e.changedTouches){
+    const p = toCanvas(t);
+    for(const s of [touchState.move, touchState.act]){
+      if(s.id !== t.identifier) continue;
+      s.x = p.x; s.y = p.y; s.dx = p.x - s.ox; s.dy = p.y - s.oy;
+      // if the thumb drifts past full range, drag the origin along so the
+      // stick never runs out of travel mid-fight
+      const R = s === touchState.move ? TOUCHCFG.MOVE_RANGE : TOUCHCFG.AIM_RANGE;
+      const l = Math.hypot(s.dx, s.dy);
+      if(l > R*1.6){ s.ox = p.x - s.dx/l*R*1.6; s.oy = p.y - s.dy/l*R*1.6;
+                     s.dx = p.x - s.ox; s.dy = p.y - s.oy; }
+    }
+  }
+}
+
+function onTouchEnd(e){
+  e.preventDefault();
+  for(const t of e.changedTouches){
+    const m = touchState.move, a = touchState.act;
+    if(m.id === t.identifier){ m.id=null; m.dx=0; m.dy=0; }
+    if(a.id === t.identifier){
+      // releasing the act thumb fires — but only if it was an AIM, and only if
+      // the drag was long enough to mean a direction
+      if(a.wasHeld && state.bullet.held && Math.hypot(a.dx,a.dy) >= TOUCHCFG.AIM_DEAD){
+        input.fireQueued = true;
+      }
+      a.id=null; a.live=false; a.dx=0; a.dy=0;
+    }
+  }
+}
+
+if(TOUCH){
+  cvs.addEventListener('touchstart',  onTouchStart, {passive:false});
+  cvs.addEventListener('touchmove',   onTouchMove,  {passive:false});
+  cvs.addEventListener('touchend',    onTouchEnd,   {passive:false});
+  cvs.addEventListener('touchcancel', onTouchEnd,   {passive:false});
+}
+
+/* Fold the two thumbs into the same input object the sim already understands. */
+function applyTouchInput(s){
+  const m = touchState.move, a = touchState.act;
+
+  const ml = Math.hypot(m.dx, m.dy);
+  if(m.id !== null && ml > TOUCHCFG.DEAD){
+    const k = Math.min(1, (ml-TOUCHCFG.DEAD)/(TOUCHCFG.MOVE_RANGE-TOUCHCFG.DEAD));
+    input.moveX = m.dx/ml*k; input.moveY = m.dy/ml*k;
+  } else { input.moveX = 0; input.moveY = 0; }
+
+  const al = Math.hypot(a.dx, a.dy);
+  const aiming = a.id !== null && s.bullet.held;
+  const catching = a.id !== null && !s.bullet.held;
+
+  if(aiming){
+    input.aimHeld = true;
+    if(al >= TOUCHCFG.AIM_DEAD){
+      input.aimX = s.player.x + a.dx/al*140;
+      input.aimY = s.player.y + a.dy/al*140;
+    }
+  } else input.aimHeld = false;
+
+  input.parryHeld = catching;
+}
+
+/* Thumb sticks, drawn where the thumbs actually are. */
+function drawTouchUI(s){
+  if(!TOUCH || appMode!=='game' || s.mode!=='play') return;
+  const m = touchState.move, a = touchState.act;
+  ctx.save();
+
+  if(m.id !== null){
+    ctx.strokeStyle='rgba(242,239,230,0.16)'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(m.ox,m.oy,TOUCHCFG.MOVE_RANGE,0,Math.PI*2); ctx.stroke();
+    const l=Math.hypot(m.dx,m.dy)||1, k=Math.min(1,l/TOUCHCFG.MOVE_RANGE);
+    const hx=m.ox+m.dx/l*TOUCHCFG.MOVE_RANGE*k, hy=m.oy+m.dy/l*TOUCHCFG.MOVE_RANGE*k;
+    ctx.fillStyle='rgba(242,239,230,0.30)';
+    ctx.beginPath(); ctx.arc(hx,hy,20,0,Math.PI*2); ctx.fill();
+  }
+
+  if(a.id !== null){
+    const held = s.bullet.held;
+    const col = held ? '255,209,102' : '127,209,255';
+    ctx.strokeStyle=`rgba(${col},0.22)`; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(a.ox,a.oy,TOUCHCFG.AIM_RANGE,0,Math.PI*2); ctx.stroke();
+    if(held){
+      const l=Math.hypot(a.dx,a.dy)||1, k=Math.min(1,l/TOUCHCFG.AIM_RANGE);
+      const hx=a.ox+a.dx/l*TOUCHCFG.AIM_RANGE*k, hy=a.oy+a.dy/l*TOUCHCFG.AIM_RANGE*k;
+      ctx.strokeStyle=`rgba(${col},0.5)`; ctx.lineWidth=3;
+      ctx.beginPath(); ctx.moveTo(a.ox,a.oy); ctx.lineTo(hx,hy); ctx.stroke();
+      ctx.fillStyle=`rgba(${col},0.55)`;
+      ctx.beginPath(); ctx.arc(hx,hy,18,0,Math.PI*2); ctx.fill();
+      if(Math.hypot(a.dx,a.dy) < TOUCHCFG.AIM_DEAD){
+        ctx.fillStyle=`rgba(${col},0.85)`; ctx.font='11px '+FONT_UI; ctx.textAlign='center';
+        ctx.fillText('DRAG TO AIM', a.ox, a.oy-TOUCHCFG.AIM_RANGE-12); ctx.textAlign='left';
+      }
+    } else {
+      // catching: pulse the ring so the drain is felt, not just read
+      const puls = 0.5+0.5*Math.sin(animT*11);
+      ctx.fillStyle=`rgba(${col},${0.10+0.10*puls})`;
+      ctx.beginPath(); ctx.arc(a.ox,a.oy,TOUCHCFG.AIM_RANGE*0.72,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle=`rgba(${col},0.85)`; ctx.font='11px '+FONT_UI; ctx.textAlign='center';
+      ctx.fillText('CATCHING', a.ox, a.oy+5); ctx.textAlign='left';
+    }
+  }
+  ctx.restore();
+}
+
+let last=performance.now(), acc=0;
+function frame(now){
+  const realDt=Math.min(0.05,(now-last)/1000); last=now;
+  fps = fps*0.9 + (1/Math.max(realDt,0.0001))*0.1;
+
+  chainFlash = Math.max(0, chainFlash - realDt*3);
+  bankFlash  = Math.max(0, bankFlash  - realDt*2);
+
+  if(appMode==='title'){
+    animT += realDt;
+    Audio2.update(0, false);
+    drawTitle(seed);
+    requestAnimationFrame(frame);
+    return;
+  }
+
+  if(TOUCH){
+    applyTouchInput(state);
+  } else {
+    input.up=!!(keys.KeyW||keys.ArrowUp); input.down=!!(keys.KeyS||keys.ArrowDown);
+    input.left=!!(keys.KeyA||keys.ArrowLeft); input.right=!!(keys.KeyD||keys.ArrowRight);
+    input.parryHeld = !!keys.Space || !!input.rmb;
+  }
+
+  // hit-stop: freeze the sim briefly on impact. Pure feel, no balance effect.
+  // Animation freezes with it — a cycle that keeps running through a hit
+  // undercuts the punch entirely.
+  if(hitstop > 0){ hitstop = Math.max(0, hitstop - realDt); }
+  else {
+    const scale=(state.aiming || (input.aimHeld && state.bullet.held && state.aim>0))
+      ? CONFIG.AIM_TIMESCALE : 1;
+    animT += realDt * scale;          // slow-mo slows the cycles too
+    acc += realDt*(state.mode==='play'?scale:1);
+    let guard=0;
+    while(acc>=CONFIG.DT && guard++<400){
+      input.firePressed=!!input.fireQueued; input.fireQueued=false;
+      step(state,input);
+      acc-=CONFIG.DT;
+    }
+    if(input.fireQueued){ input.firePressed=true; step(state,input);
+      input.fireQueued=false; input.firePressed=false; }
+  }
+
+  // player speed drives walk-vs-idle and the cycle rate
+  if(prevPX !== null && realDt > 0){
+    const inst = Math.hypot(state.player.x-prevPX, state.player.y-prevPY)/realDt;
+    playerSpeed = playerSpeed*0.75 + inst*0.25;      // smoothed, so it doesn't flicker
+  }
+  prevPX = state.player.x; prevPY = state.player.y;
+
+  // fire: trail + per-type impact signatures. Frozen during hit-stop with
+  // everything else, so an impact lands as one held beat.
+  if(hitstop <= 0){ fireTrail(state, realDt); fireUpdate(realDt); }
+  impactScan(state);
+
+  fireEvents(state);
+  const intensity = state.chain>=10 ? 3 : state.chain>=6 ? 2 : state.chain>=3 ? 1 : 0;
+  Audio2.update(intensity, state.mode==='play');
+
+  render(state, input, debug);
+  requestAnimationFrame(frame);
+}
+
+loadSprites(()=>{ requestAnimationFrame(frame); });
+
+// exported for headless bot playtesting (sim.js / sim-pro.js)
+window.RICOCHET = {CONFIG, MUTATIONS, newState, step, chooseMutation, mulberry32};
+
+</script>
+</body>
+</html>
