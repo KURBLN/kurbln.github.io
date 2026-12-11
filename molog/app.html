@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<!-- Mobility Log — Copyright © 2026 Rafael Kudla. All rights reserved. See LICENSE. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="author" content="Rafael Kudla">
+<meta name="copyright" content="© 2026 Rafael Kudla. All rights reserved.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#f4f5f0">
+<meta name="description" content="A distraction-free diary for mobilization training — camera, timestamped observations, progress tracking, exportable briefings.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Mobility Log</title>
+  <script type="module" crossorigin src="./assets/app-DjuTiX1o.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/mesh-CXRGyAQJ.js">
+  <link rel="modulepreload" crossorigin href="./assets/three.module-xQ7Coy4G.js">
+  <link rel="stylesheet" crossorigin href="./assets/app-DLC09iXm.css">
+</head>
+<body>
+
+<!-- ============ HOME ============ -->
+<section class="screen" id="screen-home">
+  <div class="brand">
+    <div class="brand-txt">
+      <h1>Mobility Log</h1>
+      <p data-i18n="tagline">Your training diary</p>
+    </div>
+    <button class="lang-btn" id="btnLang" title="Sprache / Language">DE</button>
+    <button class="brand-btn" id="btnSelectMode" hidden data-i18n="select">Select</button>
+  </div>
+  <div class="search" id="searchBar" hidden>
+    <svg width="18" height="18" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
+    <input id="searchInput" type="search" placeholder="Search challenges, notes, outcomes…" autocomplete="off" aria-label="Search challenges" data-i18n-ph="searchPh" data-i18n-aria="searchAria">
+    <button class="clr" id="btnClearSearch" aria-label="Clear search" data-i18n-aria="clearSearch">✕</button>
+  </div>
+  <div class="empty" id="noResults" hidden></div>
+  <div id="activityWrap" hidden>
+    <div class="sec-title" style="margin-top:6px" data-i18n="activity">Activity</div>
+    <div class="card heat-card">
+      <div class="range-row" id="rangeRow" role="group" aria-label="Time range" data-i18n-aria="rangeAria">
+        <button data-range="4" data-i18n="r4w">4 W</button>
+        <button data-range="13" data-i18n="r3m">3 M</button>
+        <button data-range="26" data-i18n="r6m">6 M</button>
+        <button data-range="52" data-i18n="r1y">1 Y</button>
+      </div>
+      <div class="heat-stats" id="heatStats"></div>
+      <div class="heat-scroll" id="heatWrap"></div>
+      <div class="heat-legend" id="heatLegend"></div>
+      <div id="painMapWrap" hidden>
+        <div class="pm-divider"></div>
+        <div class="pm-head"><span data-i18n="painMap">Pain map</span> <span id="pmMeta"></span></div>
+        <div class="pm-viewport" id="pmViewport">
+          <div class="pm-stage" id="pmStage"><div class="pm-figs" id="pmFigs"></div></div>
+          <div class="pm-zoom">
+            <button id="pmZoomIn" aria-label="Zoom in" data-i18n-aria="zoomIn">＋</button>
+            <button id="pmZoomOut" aria-label="Zoom out" data-i18n-aria="zoomOut">−</button>
+            <button id="pmZoomReset" aria-label="Reset view" data-i18n-aria="zoomReset">⌂</button>
+          </div>
+        </div>
+        <div class="pm-selected" id="pmSelected" hidden></div>
+        <div class="heat-legend" id="pmLegend"></div>
+      </div>
+    </div>
+    <div class="sec-title" data-i18n="challenges">Challenges</div>
+  </div>
+  <div class="list" id="exList"></div>
+  <div class="empty" id="homeEmpty" hidden>
+    <b data-i18n="emptyTitle">No challenges yet</b>
+    <span data-i18n="emptyBody">Create your first challenge and start logging your mobilization work.</span>
+  </div>
+  <div class="legal">Mobility Log · © 2026 Rafael Kudla</div>
+  <div class="fabwrap"><div class="inner">
+    <button class="fab primary" id="btnNewEx" data-i18n="newChallenge">＋ New challenge</button>
+    <button class="fab primary" id="btnMakeReport" hidden disabled>Create summary</button>
+  </div></div>
+</section>
+
+<!-- ============ MULTI-CHALLENGE SUMMARY ============ -->
+<section class="screen" id="screen-report" hidden>
+  <div class="top">
+    <button class="back" id="btnBackReport" aria-label="Back" data-i18n-aria="back">‹</button>
+    <h1 id="repTitle" data-i18n="summary">Summary</h1>
+  </div>
+  <div class="stats" id="repStats"></div>
+  <div id="repContent"></div>
+  <div class="fabwrap"><div class="inner">
+    <button class="fab" id="btnRepAllMedia" data-i18n="allMedia">All media</button>
+    <button class="fab primary" id="btnRepBriefing" data-i18n="briefingMd">Briefing (.md)</button>
+  </div></div>
+</section>
+
+<!-- ============ EXERCISE DETAIL ============ -->
+<section class="screen" id="screen-ex" hidden>
+  <div class="top">
+    <button class="back" id="btnBackHome" aria-label="Back" data-i18n-aria="back">‹</button>
+    <h1 id="exTitle" class="editable" title="Tap to rename" data-i18n-title="tapToRename" role="button" tabindex="0"></h1>
+    <button class="aux" id="btnSummary" data-i18n="summary">Summary</button>
+  </div>
+  <div class="field">
+    <label for="exBriefing" data-i18n="briefing">Briefing</label>
+    <textarea id="exBriefing" placeholder="What is this challenge? Setup, intent, cues to remember…" data-i18n-ph="briefingPh"></textarea>
+  </div>
+  <div class="sec-title" data-i18n="keyOutcomes">Key outcomes</div>
+  <div class="card take-card">
+    <ul class="take-list" id="takeList"></ul>
+    <div class="take-empty" id="takeEmpty" data-i18n="takeEmpty">Distilled findings from your sessions. Add one below, or pin an observation (☆) from the diary.</div>
+    <div class="take-add">
+      <input id="takeInput" placeholder="e.g. Arms together → ribcage opens" autocomplete="off" data-i18n-ph="takePh">
+      <button id="btnAddTake" aria-label="Add outcome" data-i18n-aria="addOutcome">＋</button>
+    </div>
+  </div>
+  <div class="sec-title" data-i18n="notesTitle">Appointment notes</div>
+  <div class="card note-card">
+    <ul class="note-list" id="apptList"></ul>
+    <div class="take-empty" id="apptEmpty" data-i18n="notesEmpty">Notes from appointments.</div>
+    <textarea id="apptInput" class="appt-in" data-i18n-ph="notesPh" placeholder="What did your therapist say?"></textarea>
+    <div class="appt-acts">
+      <button class="ai-btn ghost" id="btnApptSave" data-i18n="notesSave">Save note</button>
+      <button class="ai-btn go" id="btnAiSum" data-i18n="aiSum">Summarise with AI</button>
+    </div>
+    <div class="ai-out" id="aiOut" hidden></div>
+    <details class="ai-key">
+      <summary data-i18n="aiKeyTitle">AI key (optional)</summary>
+      <input type="password" id="aiKey" data-i18n-ph="aiKeyPh" placeholder="sk-…" autocomplete="off">
+      <div class="ai-key-acts">
+        <button id="btnAiKeySave" data-i18n="aiKeySave">Save key</button>
+        <button id="btnAiKeyClear" data-i18n="aiKeyClear">Remove key</button>
+      </div>
+      <p data-i18n="aiKeyHint">Stored only on this device.</p>
+    </details>
+  </div>
+
+  <div class="sec-title" data-i18n="community">Community</div>
+  <div class="card comm-card">
+    <div class="comm-sub" data-i18n="communitySub">Medical Fitness Family on Skool</div>
+    <div class="comm-acts">
+      <button class="ai-btn ghost" id="btnAskCommunity" data-i18n="communityAsk">Prepare a question</button>
+      <a class="ai-btn go" id="btnOpenCommunity" target="_blank" rel="noopener noreferrer"
+         href="https://www.skool.com/medical-fitness-family" data-i18n="communityOpen">Open community ↗</a>
+    </div>
+  </div>
+
+  <div class="sec-title" data-i18n="timerTitle">Interval timer</div>
+  <div class="card tm-card">
+    <div class="tm-row"><span data-i18n="tmWork">Per side</span>
+      <span class="tm-step"><button data-tm="sec:-5" aria-label="−">−</button><b id="tmSec">30 s</b><button data-tm="sec:5" aria-label="+">＋</button></span></div>
+    <div class="tm-row"><span data-i18n="tmSides">Sides</span>
+      <button class="tm-toggle" id="tmSides">Left &amp; right</button></div>
+    <div class="tm-row"><span data-i18n="tmRounds">Rounds</span>
+      <span class="tm-step"><button data-tm="rounds:-1" aria-label="−">−</button><b id="tmRounds">3</b><button data-tm="rounds:1" aria-label="+">＋</button></span></div>
+    <div class="tm-row"><span data-i18n="tmRest">Rest</span>
+      <span class="tm-step"><button data-tm="rest:-5" aria-label="−">−</button><b id="tmRest">15 s</b><button data-tm="rest:5" aria-label="+">＋</button></span></div>
+    <div class="tm-sum" id="tmSummary"></div>
+  </div>
+  <div class="sec-title" id="diaryTitle" data-i18n="diary">Diary</div>
+  <div class="list" id="sessionList"></div>
+  <div class="empty" id="exEmpty" hidden data-i18n="exEmpty">No sessions yet — hit Train to log the first one.</div>
+  <div class="fabwrap"><div class="inner">
+    <button class="fab" id="btnPain" data-i18n="checkIn">Check-in</button>
+    <button class="fab primary" id="btnTrain" data-i18n="train">● Train</button>
+  </div></div>
+</section>
+
+<!-- ============ PAIN CHECK-IN ============ -->
+<section class="screen" id="screen-pain" hidden>
+  <div class="top">
+    <button class="back" id="btnBackPain" aria-label="Back" data-i18n-aria="back">‹</button>
+    <h1 data-i18n="painCheckin">Pain check-in</h1>
+    <button class="aux" id="btnPainView">Back view</button>
+  </div>
+  <div class="pain-canvas-wrap">
+    <canvas id="painCanvas"></canvas>
+    <div class="pain-view-tag" id="painViewTag">Front</div>
+    <div class="zoom-ctl">
+      <button id="btnZoomIn" aria-label="Zoom in" data-i18n-aria="zoomIn">＋</button>
+      <button id="btnZoomOut" aria-label="Zoom out" data-i18n-aria="zoomOut">−</button>
+      <button id="btnZoomReset" aria-label="Reset view" data-i18n-aria="zoomReset">⌂</button>
+    </div>
+    <div class="pain-hint" data-i18n="painHint">Drag to rotate · tap the body to mark pain</div>
+  </div>
+  <div class="pain-chips" id="painChips"></div>
+  <div class="sec-title" data-i18n="painLevel">Pain level</div>
+  <div class="pain-scale" id="painScale"></div>
+  <div class="pain-scale-label" id="painScaleLabel" data-i18n="painScaleHint">Select a level from 0 (no pain) to 10 (worst imaginable)</div>
+  <input class="pain-note" id="painNote" placeholder="Note (optional) — what triggers it, quality, when…" autocomplete="off" data-i18n-ph="painNotePh">
+  <div class="fabwrap"><div class="inner">
+    <button class="fab primary" id="btnSavePain" disabled data-i18n="savePain">Save check-in</button>
+  </div></div>
+</section>
+
+<!-- ============ TRAINING ============ -->
+<section class="screen train" id="screen-train" hidden>
+  <video id="cam" autoplay playsinline muted></video>
+  <div class="cam-err" id="camErr" hidden><span id="camErrMsg"></span></div>
+  <div class="train-top">
+    <button class="icon-btn" id="btnCancelTrain" aria-label="Close" data-i18n-aria="close">✕</button>
+    <div class="name" id="trainName"></div>
+    <button class="icon-btn" id="btnFlip" aria-label="Flip camera" data-i18n-aria="flipCam">⟲</button>
+  </div>
+  <div class="rec-timer" id="recTimer" hidden><span class="dot">●</span> <span id="recClock">0:00</span></div>
+  <div class="toast" id="toast" aria-live="polite"></div>
+  <div class="tm-hud" id="tmHud" hidden>
+    <button class="tm-go" id="btnTmStart"><i>▶</i><span id="tmGoLabel">Start timer</span></button>
+    <div class="tm-run" id="tmRun" hidden>
+      <div class="tm-head"><span class="tm-phase" id="tmPhase">Left</span><span class="tm-round" id="tmRound">1/3</span></div>
+      <div class="tm-time" id="tmTime">0:30</div>
+      <div class="tm-bar"><i id="tmBar"></i></div>
+      <div class="tm-acts"><button id="btnTmPause">Pause</button><button id="btnTmStop">Stop</button></div>
+    </div>
+  </div>
+  <div class="note-log" id="noteLog"></div>
+  <div class="train-bottom">
+    <div class="rating" id="rating">
+      <span data-i18n="feel">Feel</span>
+      <button data-r="1" aria-label="1 of 5"></button><button data-r="2" aria-label="2 of 5"></button><button data-r="3" aria-label="3 of 5"></button><button data-r="4" aria-label="4 of 5"></button><button data-r="5" aria-label="5 of 5"></button>
+    </div>
+    <div class="noterow">
+      <input id="noteInput" placeholder="Observation… e.g. pulling arms together opens the ribcage" autocomplete="off" data-i18n-ph="notePh">
+      <button id="btnAddNote" aria-label="Add note" data-i18n-aria="addNote">＋</button>
+    </div>
+    <div class="ctl">
+      <button class="side-btn" id="btnPhoto" aria-label="Take photo" data-i18n-aria="takePhoto">◉</button>
+      <button class="rec-btn" id="btnRec" aria-label="Record" data-i18n-aria="record"><i></i></button>
+      <button class="side-btn done" id="btnFinish" data-i18n="done">Done</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SUMMARY / EXPORT ============ -->
+<section class="screen" id="screen-summary" hidden>
+  <div class="top">
+    <button class="back" id="btnBackEx" aria-label="Back" data-i18n-aria="back">‹</button>
+    <h1 id="sumTitle" data-i18n="summary">Summary</h1>
+  </div>
+  <div class="stats" id="sumStats"></div>
+  <div class="sec-title" data-i18n="briefingExport">Briefing export</div>
+  <div class="card" id="sumBriefCard">
+    <div class="dl-meta" id="sumBriefPreview" style="white-space:pre-wrap; max-height:180px; overflow:auto; font-size:13px; line-height:1.5"></div>
+    <button class="btn-block primary" id="btnDlBriefing" data-i18n="dlBriefing">Download briefing (.md)</button>
+  </div>
+  <div class="sec-title" data-i18n="mediaFiles">Media files</div>
+  <div class="card" id="sumMedia"></div>
+  <button class="btn-block" id="btnDlAllMedia" data-i18n="dlAllMedia">Download all media</button>
+  <button class="btn-block danger" id="btnDelEx" data-i18n="delChallenge">Delete challenge</button>
+</section>
+
+<!-- ============ DIALOGS ============ -->
+<dialog id="dlgMedia">
+  <video id="playerVideo" controls playsinline hidden></video>
+  <img id="playerImg" hidden alt="Captured photo" data-i18n-alt="capturedPhoto">
+  <div class="dlg-actions">
+    <button class="del" id="btnMediaDel" data-i18n="delete">Delete</button>
+    <button id="btnMediaDl" data-i18n="download">Download</button>
+    <button id="btnMediaClose" data-i18n="closeBtn">Close</button>
+  </div>
+</dialog>
+
+</body>
+</html>
