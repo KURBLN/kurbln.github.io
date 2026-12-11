@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GLOOMREACH — An Eldritch Crawl</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
+<style>
+  html,body{margin:0;height:100%;background:#02040a;overflow:hidden;
+    font-family:'Courier New',monospace;color:#9fe8c0;}
+  #wrap{display:flex;align-items:center;justify-content:center;height:100%;}
+  #game{box-shadow:0 0 90px rgba(40,255,150,0.10);}
+  #intro{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center;
+    background:radial-gradient(ellipse at center,#06120c 0%,#01030700 60%),#01020a;padding:24px;}
+  #intro h1{font-size:54px;letter-spacing:10px;margin:0 0 6px;color:#7df3b0;
+    text-shadow:0 0 24px #1cff8a,0 0 4px #fff;}
+  #intro .sub{letter-spacing:6px;color:#4f8f70;margin-bottom:24px;font-size:13px;}
+  #intro p{max-width:580px;line-height:1.7;color:#86c7a3;font-size:14px;}
+  #intro .keys{margin-top:20px;color:#cfeede;font-size:13px;line-height:1.9;}
+  #intro b{color:#7df3b0;}
+  .blink{animation:b 1.2s steps(2,start) infinite;color:#7df3b0;font-size:16px;margin-top:22px;}
+  @keyframes b{to{visibility:hidden;}}
+  .hide{display:none!important;}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="game"></div></div>
+
+<div id="intro">
+  <h1>GLOOMREACH</h1>
+  <div class="sub">AN ELDRITCH CRAWL</div>
+  <p>Fog drowns the wood. A broken shrine waits where a house once stood,
+     its altar hungry for five lost relics swallowed by the catacombs below.
+     Your lantern burns precious oil. Where its glow fails, the
+     <b style="color:#bdfcd6">grue</b> feeds — and the more relics you carry, the hungrier the dark becomes.</p>
+  <div class="keys">
+    <b>WASD / Arrows</b> move &nbsp;·&nbsp; <b>Space / J</b> strike &nbsp;·&nbsp; <b>Shift</b> dash (brief invulnerability)<br>
+    <b>F</b> light-flare (burns oil, scatters grues) &nbsp;·&nbsp; <b>P</b> pause &nbsp;·&nbsp; <b>M</b> mute &nbsp;·&nbsp; <b>R</b> restart<br>
+    Find <b style="color:#ffd27a">oil flasks</b> and <b style="color:#ff9ab0">votive candles</b>. Return all 5 relics to the altar.
+  </div>
+  <div class="blink">▸ PRESS ENTER TO DESCEND ◂</div>
+</div>
+
+<script>
+// ---------------- procedural audio (no assets) ----------------
+const SFX=(()=>{ let ctx,master,muted=false,ok=false;
+  function init(){ if(ok)return; try{ ctx=new (window.AudioContext||window.webkitAudioContext)();
+    master=ctx.createGain(); master.gain.value=0.22; master.connect(ctx.destination); drone(); ok=true; }catch(e){} }
+  function tone(f,d,type,g,slide){ if(!ok||muted)return; const o=ctx.createOscillator(),a=ctx.createGain();
+    o.type=type||'sine'; o.frequency.value=f; if(slide)o.frequency.exponentialRampToValueAtTime(slide,ctx.currentTime+d);
+    a.gain.value=g||0.18; a.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+d);
+    o.connect(a).connect(master); o.start(); o.stop(ctx.currentTime+d); }
+  function noise(d,g,ff){ if(!ok||muted)return; const b=ctx.createBuffer(1,ctx.sampleRate*d,ctx.sampleRate),da=b.getChannelData(0);
+    for(let i=0;i<da.length;i++)da[i]=Math.random()*2-1; const s=ctx.createBufferSource(); s.buffer=b;
+    const f=ctx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=ff||900; const a=ctx.createGain();
+    a.gain.value=g||0.18; a.gain.exponentialRampToValueAtTime(0.0001,ctx.currentTime+d);
+    s.connect(f).connect(a).connect(master); s.start(); s.stop(ctx.currentTime+d); }
+  function drone(){ const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();
+    o.type='sawtooth'; o.frequency.value=55; g.gain.value=0.05; f.type='lowpass'; f.frequency.value=200;
+    const lfo=ctx.createOscillator(),lg=ctx.createGain(); lfo.frequency.value=0.1; lg.gain.value=5;
+    lfo.connect(lg).connect(o.frequency); o.connect(f).connect(g).connect(master); o.start(); lfo.start(); }
+  const seq=(arr,t,type,g)=>arr.forEach((f,i)=>setTimeout(()=>tone(f,t,type,g),i*120));
+  return { init, toggle(){ muted=!muted; if(ok)master.gain.value=muted?0:0.22; return muted; },
+    step:()=>noise(0.07,0.05,500), swing:()=>tone(440,0.16,'square',0.1,170),
+    hit:()=>{tone(170,0.14,'square',0.16,60);noise(0.1,0.1,1400);},
+    hurt:()=>tone(120,0.4,'sawtooth',0.22,40),
+    relic:()=>seq([659,988,1318],0.16,'sine',0.16),
+    deliver:()=>seq([523,784,1046],0.2,'triangle',0.18),
+    pickup:()=>seq([523,880],0.12,'sine',0.16),
+    flare:()=>{noise(0.55,0.28,2400);tone(900,0.5,'sine',0.16,140);},
+    growl:()=>tone(72,0.45,'sawtooth',0.12,46), dash:()=>noise(0.16,0.1,1600),
+    win:()=>seq([523,659,784,1046,1318],0.45,'triangle',0.2),
+    lose:()=>seq([330,247,165,110],0.5,'sawtooth',0.2) };
+})();
+
+const T=40, MAP_W=46, MAP_H=36;
+const WORLD_W=MAP_W*T, WORLD_H=MAP_H*T, VIEW_W=880, VIEW_H=600;
+
+const ROOMS=[
+  {x:2, y:2, w:12,h:9, dark:false,name:'The Fogbound Shrine',
+   story:'Where a white house once stood, only this shrine remains. Its altar bears five empty hollows, and a cold draught rises from the trapdoor at its heart.'},
+  {x:31,y:2, w:12,h:8, dark:true, name:'The Weeping Gallery',
+   story:'Portraits line the damp stone, their painted eyes wet and following. One frame is not a painting at all, but a window into somewhere that breathes.'},
+  {x:18,y:13,w:11,h:9, dark:true, name:'The Maw',
+   story:'The great chamber where every passage gathers. Something tall once guarded the way down here, and the bones at your feet were not always so still.'},
+  {x:33,y:23,w:11,h:10,dark:true, name:'The Drowned Vault',
+   story:'Black water laps at a sunken dam. Below the surface, a trunk of jewels glitters like the eyes of things that wait for the level to fall.'},
+  {x:2, y:24,w:13,h:10,dark:true, name:'The Ossuary',
+   story:'A temple of the dead, candles long guttered. Ring no bells here. The pale things in the niches remember the sound, and they are listening.'},
+  {x:18,y:1, w:9, h:7, dark:true, name:'The Pale Choir',
+   story:'Voices without throats hum from the walls. A jeweled egg rests on a nest of grave-flowers, and inside it something small and golden ticks.'},
+];
+const SHRINE=ROOMS[0], HUB=ROOMS[2], TOTAL_RELICS=5;
+const RELIC_DATA=[
+  {ri:1,name:'the Living Portrait',  line:'You lift the breathing painting from its frame. The wall behind it weeps.'},
+  {ri:5,name:'the Clockwork Egg',    line:'The jeweled egg ticks against your palm, warm as a held breath.'},
+  {ri:2,name:'the Skull of the Maw', line:'You take the pale skull. It grins as though it expected you.'},
+  {ri:3,name:'the Drowned Jewels',   line:'The trunk drips black water and starlight. The grues hiss at its glow.'},
+  {ri:4,name:'the Funeral Sceptre',  line:'A sceptre of bone and emerald. Hades itself seems to lean closer.'},
+];
+
+let grid, lit;
+function buildGrid(){
+  grid=Array.from({length:MAP_H},()=>Array(MAP_W).fill(1));
+  lit =Array.from({length:MAP_H},()=>Array(MAP_W).fill(false));
+  const carve=(x,y,d)=>{ if(x>0&&y>0&&x<MAP_W-1&&y<MAP_H-1){grid[y][x]=0; if(d)lit[y][x]=true;} };
+  ROOMS.forEach(r=>{ for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++) carve(x,y,!r.dark); });
+  const cx=r=>Math.floor(r.x+r.w/2), cy=r=>Math.floor(r.y+r.h/2);
+  const tunnel=(a,b)=>{ let x=cx(a),y=cy(a); const tx=cx(b),ty=cy(b);
+    while(x!==tx){x+=Math.sign(tx-x);carve(x,y,false);carve(x,y+1,false);}
+    while(y!==ty){y+=Math.sign(ty-y);carve(x,y,false);carve(x+1,y,false);} };
+  tunnel(SHRINE,HUB); tunnel(HUB,ROOMS[1]); tunnel(HUB,ROOMS[3]);
+  tunnel(HUB,ROOMS[4]); tunnel(HUB,ROOMS[5]); tunnel(ROOMS[1],ROOMS[5]);
+}
+
+class Game extends Phaser.Scene{
+  constructor(){ super('g'); }
+  preload(){ this.makeTextures(); }
+
+  makeTextures(){
+    const mk=(key,w,h,fn)=>{ const g=this.make.graphics({add:false}); fn(g); g.generateTexture(key,w,h); g.destroy(); };
+    const poly=(g,pts)=>g.fillPoints(pts.map(([x,y])=>({x,y})),true);
+
+    mk('floor',T,T,g=>{ g.fillStyle(0x0c1512).fillRect(0,0,T,T); g.fillStyle(0x10201a).fillRect(2,2,T-4,T-4);
+      g.fillStyle(0x183026).fillRect(5,6,3,3).fillRect(T-9,T-12,3,3).fillRect(T-14,9,2,2);
+      g.lineStyle(1,0x06100c).strokeRect(0,0,T,T); });
+    mk('wall',T,T,g=>{ g.fillStyle(0x05080a).fillRect(0,0,T,T); g.fillStyle(0x141d22).fillRect(2,2,T-4,T-4);
+      g.fillStyle(0x0a1116).fillRect(2,2,T-4,5); g.lineStyle(1,0x223a30).strokeRect(2,2,T-4,T-4); });
+    mk('altar',64,44,g=>{ g.fillStyle(0x16261e).fillRect(4,10,56,30); poly(g,[[2,40],[10,10],[54,10],[62,40]]);
+      g.lineStyle(2,0x49d79a).strokeRect(8,14,48,22); g.fillStyle(0x0c1a12).fillRect(12,17,40,16);
+      g.fillStyle(0x35e89a,0.5).fillCircle(32,25,6); });
+
+    const hero=(g,p)=>{ const sway=[0,3,0,-3][p], lift=[0,-2,1,-1][p], sq=[0,0,1,0][p];
+      g.fillStyle(0x09180f); poly(g,[[18,2],[25,11],[31,26],[34,46-sq],[28,40],[23,47-sq],[18,41],[13,47-sq],[8,40],[2,46-sq],[5,26],[11,11]]);
+      g.fillStyle(0x1f6a47); poly(g,[[18,9],[27,26],[25,42-sq],[18,37],[11,42-sq],[9,26]]);
+      g.fillStyle(0x123f2c); poly(g,[[18,12],[18,40],[24,40-sq],[18,40]]);
+      g.fillStyle(0x05100a).fillEllipse(18,13,17,13); g.fillStyle(0xd6f0de).fillCircle(18,14,4.3);
+      g.fillStyle(0x2fbf71).fillCircle(16.5,13.5,1).fillCircle(19.5,13.5,1);
+      g.lineStyle(2,0x2a4034); g.beginPath(); g.moveTo(21,24); g.lineTo(31,28+lift); g.strokePath();
+      g.fillStyle(0x1aff8a,0.22).fillCircle(31,28+lift,9); g.fillStyle(0x9bffc4).fillCircle(31,28+lift,4.2);
+      g.fillStyle(0xffffff).fillCircle(31,28+lift,1.8); };
+    [0,1,2,3].forEach(p=>mk('hero'+p,36,50,g=>hero(g,p)));
+
+    const grue=(g,p)=>{ g.fillStyle(0x05080a);
+      poly(g,[[3,31],[1,21],[7,17],[5,9],[12,14],[15,5],[20,13],[24,4],[28,13],[33,8],[31,16],[40,15],[43,21],[41,31]]);
+      g.fillStyle(0x0b1610).fillEllipse(22,25,32,13);
+      g.fillStyle(0x05080a).fillTriangle(4,29,2,34,9,31).fillTriangle(40,29,42,34,35,31);
+      [[13,19],[22,17],[31,19],[18,23],[26,23],[22,21]].forEach((c,i)=>{ if((i+p)%3===2)return;
+        g.fillStyle(0x9bff5a).fillCircle(c[0],c[1],2.4); g.fillStyle(0xffffff).fillCircle(c[0],c[1],1); }); };
+    [0,1,2].forEach(p=>mk('grue'+p,46,36,g=>grue(g,p)));
+
+    const troll=(g,p)=>{ const sway=[0,2][p]; g.fillStyle(0x0a120c);
+      poly(g,[[10,52],[5,26],[14,16],[24,12],[34,16],[43,26],[38,52]]);
+      g.fillStyle(0x2c4030); poly(g,[[12,28],[18,18],[30,18],[36,28],[33,40],[15,40]]);
+      g.fillStyle(0x0a120c).fillCircle(13+sway,42,8).fillCircle(35-sway,42,8);
+      g.fillStyle(0x1a241a).fillTriangle(14,16,8,2,18,12).fillTriangle(34,16,40,2,30,12);
+      g.fillStyle(0x36502f).fillCircle(24,21,9); g.fillStyle(0xff6a4a).fillCircle(20,21,2.6).fillCircle(28,21,2.6);
+      g.fillStyle(0xffffff).fillCircle(20,21,1).fillCircle(28,21,1);
+      g.fillStyle(0xffe8c0).fillTriangle(20,28,22,34,24,28).fillTriangle(24,28,26,34,28,28); };
+    [0,1].forEach(p=>mk('troll'+p,50,56,g=>troll(g,p)));
+
+    const thief=(g,p)=>{ const w=[0,2,-2][p]; g.fillStyle(0x07060e);
+      poly(g,[[16,2],[23,12],[22,30],[26+w,42],[19,36],[16,43],[13,36],[6-w,42],[10,30],[9,12]]);
+      g.fillStyle(0x161028); poly(g,[[16,8],[20,24],[16,34],[12,24]]);
+      g.fillStyle(0x05040a).fillEllipse(16,10,15,10);
+      g.fillStyle(0xff4d6d).fillCircle(13,12,2).fillCircle(19,12,2);
+      g.fillStyle(0xffffff).fillCircle(13,12,0.9).fillCircle(19,12,0.9);
+      g.lineStyle(2,p===2?0xffffff:0x9aa6ff,p===2?0.95:0.6); g.beginPath(); g.moveTo(22,22); g.lineTo(30,16); g.strokePath(); };
+    [0,1,2].forEach(p=>mk('thief'+p,34,46,g=>thief(g,p)));
+
+    mk('relic',30,30,g=>{ g.fillStyle(0x0c2c20); poly(g,[[15,2],[26,13],[15,28],[4,13]]);
+      g.fillStyle(0x35e89a); poly(g,[[15,6],[22,13],[15,24],[8,13]]);
+      g.fillStyle(0xc9fff0).fillTriangle(15,8,19,13,15,16); g.fillStyle(0xffffff).fillCircle(13,11,1.6); });
+    mk('oilflask',26,30,g=>{ g.fillStyle(0x6b4a1e).fillRect(10,2,6,6);
+      g.fillStyle(0x2a1c0c).fillCircle(13,18,11); g.fillStyle(0xffb347).fillCircle(13,20,8);
+      g.fillStyle(0xffe0a0).fillCircle(10,18,2.5); g.lineStyle(1,0xffd27a).strokeCircle(13,18,11); });
+    mk('candle',22,32,g=>{ g.fillStyle(0xe8e0d0).fillRect(7,14,8,16); g.fillStyle(0xcfc6b4).fillRect(7,14,8,3);
+      g.fillStyle(0x6b4a1e).fillRect(10,9,2,5); g.fillStyle(0xffce54).fillEllipse(11,6,7,12);
+      g.fillStyle(0xfff3b0).fillEllipse(11,7,3,7); });
+
+    const radial=(key,size,inner)=>{ const c=document.createElement('canvas'); c.width=c.height=size;
+      const x=c.getContext('2d'), gr=x.createRadialGradient(size/2,size/2,0,size/2,size/2,size/2);
+      gr.addColorStop(0,inner); gr.addColorStop(1,'rgba(255,255,255,0)'); x.fillStyle=gr; x.fillRect(0,0,size,size);
+      this.textures.addCanvas(key,c); };
+    radial('soft',28,'rgba(255,255,255,0.95)');
+    mk('spark',8,8,g=>g.fillStyle(0xffffff).fillCircle(4,4,2.4));
+    { const S=420,c=document.createElement('canvas'); c.width=c.height=S; const x=c.getContext('2d');
+      const gr=x.createRadialGradient(S/2,S/2,0,S/2,S/2,S/2);
+      gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(0.45,'rgba(255,255,255,0.85)');
+      gr.addColorStop(0.8,'rgba(255,255,255,0.18)'); gr.addColorStop(1,'rgba(255,255,255,0)');
+      x.fillStyle=gr; x.fillRect(0,0,S,S); this.textures.addCanvas('light',c); }
+    { const S=256,c=document.createElement('canvas'); c.width=c.height=S; const x=c.getContext('2d');
+      const gr=x.createRadialGradient(S/2,S/2,S*0.3,S/2,S/2,S*0.62);
+      gr.addColorStop(0,'rgba(0,0,0,0)'); gr.addColorStop(1,'rgba(2,6,10,0.85)');
+      x.fillStyle=gr; x.fillRect(0,0,S,S); this.textures.addCanvas('vignette',c); }
+    mk('white',1,1,g=>g.fillStyle(0xffffff).fillRect(0,0,1,1));
+  }
+
+  create(){
+    buildGrid();
+    this.relicsHeld=0; this.relicsDelivered=0; this.maxHp=5; this.hp=3; this.invuln=0;
+    this.facing={x:0,y:1}; this.attackT=0; this.over=false; this.paused=false; this.curRoom=''; this.visited={};
+    this.oil=100; this.flareCd=0; this.flareLightT=0; this.dashCd=0; this.dashT=0; this.dashDir={x:0,y:1};
+    this.stepT=0; this.freeze=0; this.warnedOil=false;
+    this.physics.world.setBounds(0,0,WORLD_W,WORLD_H);
+
+    const A=(k,frames,fr)=>this.anims.create({key:k,frames:frames.map(f=>({key:f})),frameRate:fr,repeat:-1});
+    A('hero_walk',['hero0','hero1','hero2','hero3'],9); A('hero_idle',['hero0','hero2'],2);
+    A('grue_move',['grue0','grue1','grue2'],7); A('troll_move',['troll0','troll1'],3);
+    A('thief_move',['thief0','thief1','thief2'],8);
+
+    this.add.image(0,0,'white').setOrigin(0).setScale(WORLD_W,WORLD_H).setTint(0x01030a).setDepth(-20);
+    this.walls=this.physics.add.staticGroup();
+    for(let y=0;y<MAP_H;y++)for(let x=0;x<MAP_W;x++){
+      if(grid[y][x]===0) this.add.image(x*T,y*T,'floor').setOrigin(0).setDepth(-10);
+      else if(this.nearFloor(x,y)){ this.add.image(x*T,y*T,'wall').setOrigin(0).setDepth(5);
+        this.walls.create(x*T+T/2,y*T+T/2,'white').setScale(T,T).refreshBody().setVisible(false); } }
+
+    const ax=(SHRINE.x+SHRINE.w-3)*T, ay=(SHRINE.y+2)*T;
+    this.altar=this.add.image(ax,ay,'altar').setDepth(4);
+    this.altarZone=new Phaser.Geom.Rectangle(ax-52,ay-42,104,96);
+
+    this.relics=this.add.group();
+    RELIC_DATA.forEach(d=>this.spawnRelic(d.ri,d.name,d.line));
+    this.items=this.add.group();
+    this.spawnItem(1,'oil'); this.spawnItem(3,'oil'); this.spawnItem(4,'oil');
+    this.spawnItem(5,'candle'); this.spawnItem(2,'candle');
+
+    const px=(SHRINE.x+2)*T, py=(SHRINE.y+SHRINE.h-3)*T;
+    this.hero=this.physics.add.sprite(px,py,'hero0').setDepth(6).play('hero_idle');
+    this.hero.body.setCircle(11,7,17); this.hero.setCollideWorldBounds(true);
+    this.physics.add.collider(this.hero,this.walls);
+
+    this.grues=this.physics.add.group();
+    [[ROOMS[1],2],[ROOMS[2],2],[ROOMS[3],3],[ROOMS[4],3],[ROOMS[5],2]].forEach(([r,n])=>{
+      for(let i=0;i<n;i++){ const gx=(r.x+1+Math.floor(Math.random()*(r.w-2)))*T, gy=(r.y+1+Math.floor(Math.random()*(r.h-2)))*T;
+        const gr=this.grues.create(gx,gy,'grue0').setDepth(6).play({key:'grue_move',startFrame:i%3});
+        gr.body.setCircle(13,9,6); gr.hp=1.6; gr.setBounce(0.4);
+        gr.windT=0; gr.lungeT=0; gr.lungeCd=1500+Math.random()*2200; } });
+    this.physics.add.collider(this.grues,this.walls);
+
+    const tx=(HUB.x+1)*T, ty=(HUB.y+Math.floor(HUB.h/2))*T;
+    this.troll=this.physics.add.sprite(tx,ty,'troll0').setDepth(6).play('troll_move');
+    this.troll.body.setCircle(18,7,15); this.troll.hp=6;
+    this.physics.add.collider(this.troll,this.walls);
+
+    this.thief=this.physics.add.sprite(-99,-99,'thief0').setDepth(6).setActive(false).setVisible(false).play('thief_move');
+    this.thief.body.setCircle(11,6,15); this.thiefState='asleep'; this.thiefTimer=0;
+    this.physics.add.collider(this.thief,this.walls);
+
+    this.cameras.main.setBounds(0,0,WORLD_W,WORLD_H).startFollow(this.hero,true,0.12,0.12).setBackgroundColor('#01020a');
+    this.dark=this.add.renderTexture(0,0,VIEW_W,VIEW_H).setOrigin(0).setScrollFactor(0).setDepth(40);
+    this.lightImg=this.add.image(0,0,'light').setVisible(false);
+    this.litImg=this.add.image(0,0,'white').setOrigin(0).setVisible(false);
+    this.add.image(VIEW_W/2,VIEW_H/2,'vignette').setScrollFactor(0).setDepth(44).setDisplaySize(VIEW_W*1.05,VIEW_H*1.05);
+    this.swipe=this.add.graphics().setDepth(8);
+    this.mm=this.add.graphics().setScrollFactor(0).setDepth(61);
+
+    this.setupEffects();
+
+    this.hud=this.add.text(14,12,'',{font:'15px Courier New',color:'#9fe8c0',lineSpacing:3}).setScrollFactor(0).setDepth(62);
+    this.roomTxt=this.add.text(VIEW_W/2,VIEW_H-58,'',{font:'18px Courier New',color:'#bdfcd6'}).setOrigin(0.5).setScrollFactor(0).setDepth(62);
+    this.msg=this.add.text(VIEW_W/2,VIEW_H-30,'',{font:'15px Courier New',color:'#e7fff2',backgroundColor:'#00000088',
+      wordWrap:{width:VIEW_W-80},align:'center'}).setOrigin(0.5).setScrollFactor(0).setDepth(62);
+    this.banner=this.add.text(VIEW_W/2,VIEW_H/2,'',{font:'28px Courier New',color:'#7df3b0',align:'center',
+      backgroundColor:'#000000bb'}).setOrigin(0.5).setScrollFactor(0).setDepth(70).setVisible(false);
+    this.pauseTxt=this.add.text(VIEW_W/2,VIEW_H/2,'❚❚  PAUSED\n\nWASD move · J strike · SHIFT dash\nF flare · M mute · R restart',
+      {font:'22px Courier New',color:'#bdfcd6',align:'center',backgroundColor:'#000000cc'}).setOrigin(0.5).setScrollFactor(0).setDepth(71).setVisible(false);
+
+    this.keys=this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE,J,R,SHIFT,F,M,P');
+    this.flash('You stand in the shrine. The altar hungers for five relics.');
+    this.updateHud();
+  }
+
+  setupEffects(){
+    this.ambient=this.add.particles(0,0,'soft',{ lifespan:5200, speedX:{min:-9,max:9}, speedY:{min:-16,max:-3},
+      scale:{start:0.5,end:0}, alpha:{start:0.22,end:0}, tint:0x2fbf71, blendMode:'ADD', frequency:140, quantity:1,
+      emitZone:{type:'random',source:new Phaser.Geom.Circle(0,0,360)} }).setDepth(7);
+    this.ambient.startFollow(this.hero);
+    this.dust  =this.add.particles(0,0,'soft',{ lifespan:520, speed:{min:10,max:36}, scale:{start:0.45,end:0}, alpha:{start:0.4,end:0}, tint:0x24382c, emitting:false }).setDepth(7);
+    this.sparks=this.add.particles(0,0,'spark',{ lifespan:340, speed:{min:60,max:200}, scale:{start:1.1,end:0}, alpha:{start:1,end:0}, tint:0x9bffc4, blendMode:'ADD', emitting:false }).setDepth(9);
+    this.hitSparks=this.add.particles(0,0,'spark',{ lifespan:380, speed:{min:70,max:220}, scale:{start:1.2,end:0}, alpha:{start:1,end:0}, tint:0xff5a6b, blendMode:'ADD', emitting:false }).setDepth(9);
+    this.motes =this.add.particles(0,0,'soft',{ lifespan:900, speedY:{min:-60,max:-10}, speedX:{min:-30,max:30}, scale:{start:0.7,end:0}, alpha:{start:0.9,end:0}, tint:0x9bff5a, blendMode:'ADD', emitting:false }).setDepth(9);
+  }
+
+  nearFloor(x,y){ for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+    const nx=x+dx,ny=y+dy; if(nx>=0&&ny>=0&&nx<MAP_W&&ny<MAP_H&&grid[ny][nx]===0) return true; } return false; }
+
+  flash(t){ this.msg.setText(t).setAlpha(1); this.tweens.killTweensOf(this.msg);
+    this.tweens.add({targets:this.msg,alpha:0,delay:3400,duration:900}); }
+
+  spawnRelic(ri,name,line){
+    const r=ROOMS[ri], rx=(r.x+Math.floor(r.w/2))*T, ry=(r.y+Math.floor(r.h/2))*T;
+    const glow=this.add.image(rx,ry,'soft').setDepth(2).setTint(0x35e89a).setBlendMode('ADD').setScale(2.2).setAlpha(0.5);
+    this.tweens.add({targets:glow,scale:2.9,alpha:0.25,yoyo:true,repeat:-1,duration:1300,ease:'Sine.inOut'});
+    const s=this.add.image(rx,ry,'relic').setDepth(3); s.relicName=name; s.relicLine=line; s.glow=glow;
+    this.tweens.add({targets:s,y:ry-6,yoyo:true,repeat:-1,duration:1100,ease:'Sine.inOut'});
+    this.tweens.add({targets:s,angle:360,repeat:-1,duration:6000});
+    this.relics.add(s); return s; }
+  killRelic(s){ if(s.glow){ this.tweens.killTweensOf(s.glow); s.glow.destroy(); } s.destroy(); }
+
+  spawnItem(ri,kind){ const r=ROOMS[ri];
+    this.spawnItemAt((r.x+Math.floor(r.w/2)+2)*T,(r.y+Math.floor(r.h/2))*T,kind); }
+  spawnItemAt(x,y,kind){ const tex=kind==='oil'?'oilflask':'candle', col=kind==='oil'?0xffb347:0xff8aa0;
+    const glow=this.add.image(x,y,'soft').setDepth(2).setTint(col).setBlendMode('ADD').setScale(1.8).setAlpha(0.5);
+    this.tweens.add({targets:glow,scale:2.4,alpha:0.2,yoyo:true,repeat:-1,duration:1100,ease:'Sine.inOut'});
+    const it=this.add.image(x,y,tex).setDepth(3); it.kind=kind; it.glow=glow;
+    this.tweens.add({targets:it,y:y-5,yoyo:true,repeat:-1,duration:1000,ease:'Sine.inOut'});
+    this.items.add(it); }
+
+  updateHud(){ const hearts=('♥ '.repeat(this.hp)+'♡ '.repeat(Math.max(0,this.maxHp-this.hp))).trim();
+    const bars=Math.round(Phaser.Math.Clamp(this.oil/100,0,1)*10);
+    const oilBar='▮'.repeat(bars)+'▯'.repeat(10-bars);
+    const flare=this.flareCd>0?'…':(this.oil>=18?'READY':'low oil');
+    this.hud.setText(`HEALTH ${hearts}\nOIL   ${oilBar}\nRELICS ${this.relicsDelivered}/${TOTAL_RELICS}  carry ${this.relicsHeld}   FLARE ${flare}`); }
+
+  roomAt(px,py){ const tx=Math.floor(px/T), ty=Math.floor(py/T);
+    for(const r of ROOMS) if(tx>=r.x&&tx<r.x+r.w&&ty>=r.y&&ty<r.y+r.h) return r; return null; }
+
+  update(time,dt){
+    const k=this.keys, HP=this.hero;
+    if(this.over){ if(Phaser.Input.Keyboard.JustDown(k.R)) this.scene.restart(); return; }
+    if(Phaser.Input.Keyboard.JustDown(k.M)) this.flash(SFX.toggle()?'Sound muted.':'Sound on.');
+    if(Phaser.Input.Keyboard.JustDown(k.P)){ this.paused=!this.paused; this.pauseTxt.setVisible(this.paused);
+      if(this.paused) this.physics.pause(); else this.physics.resume(); }
+    if(this.paused) return;
+    if(this.freeze>0){ this.freeze-=dt; this.drawDarkness(); this.updateMinimap(); return; }
+
+    this.flareCd=Math.max(0,this.flareCd-dt); this.dashCd=Math.max(0,this.dashCd-dt);
+    this.flareLightT=Math.max(0,this.flareLightT-dt); if(this.invuln>0) this.invuln-=dt;
+
+    // movement / dash
+    let vx=0,vy=0;
+    if(k.A.isDown||k.LEFT.isDown)vx=-1; else if(k.D.isDown||k.RIGHT.isDown)vx=1;
+    if(k.W.isDown||k.UP.isDown)vy=-1; else if(k.S.isDown||k.DOWN.isDown)vy=1;
+    if(Phaser.Input.Keyboard.JustDown(k.SHIFT)) this.tryDash(vx,vy);
+    if(this.dashT>0){ this.dashT-=dt; HP.setVelocity(this.dashDir.x*430,this.dashDir.y*430);
+      const gi=this.add.image(HP.x,HP.y,HP.frame.texture.key).setDepth(5).setAlpha(0.45).setFlipX(HP.flipX).setTint(0x6cf0a8);
+      this.tweens.add({targets:gi,alpha:0,duration:220,onComplete:()=>gi.destroy()});
+      if(HP.anims.currentAnim?.key!=='hero_walk') HP.play('hero_walk'); }
+    else { const moving=vx||vy;
+      if(moving){ const l=Math.hypot(vx,vy); HP.setVelocity(vx/l*190,vy/l*190); this.facing={x:vx/l,y:vy/l};
+        if(Math.abs(vx)>0.1) HP.setFlipX(vx<0);
+        if(HP.anims.currentAnim?.key!=='hero_walk') HP.play('hero_walk');
+        this.stepT-=dt; if(this.stepT<=0){ this.stepT=230; this.dust.emitParticleAt(HP.x,HP.y+20,3); SFX.step(); } }
+      else { HP.setVelocity(0,0); if(HP.anims.currentAnim?.key!=='hero_idle') HP.play('hero_idle'); } }
+
+    this.attackT-=dt;
+    if((Phaser.Input.Keyboard.JustDown(k.SPACE)||Phaser.Input.Keyboard.JustDown(k.J))&&this.attackT<=0){ this.attackT=320; this.doAttack(); }
+    if(Phaser.Input.Keyboard.JustDown(k.F)) this.doFlare();
+
+    // room narration + oil drain
+    const r=this.roomAt(HP.x,HP.y);
+    if(r&&r.name!==this.curRoom){ this.curRoom=r.name; this.roomTxt.setText(r.name);
+      if(!this.visited[r.name]){ this.visited[r.name]=true; this.flash(r.story); }
+      else if(r.dark) this.flash('Darkness presses close. Keep moving.'); }
+    if(r&&r.dark) this.oil=Math.max(0,this.oil-dt/1000*0.9);
+    if(this.oil<25&&!this.warnedOil){ this.warnedOil=true; this.flash('Your lantern sputters — seek oil before the dark closes in.'); }
+    if(this.oil>=25) this.warnedOil=false;
+
+    this.updateGrues(dt); this.updateItems(); this.updateTroll(dt); this.updateThief(dt);
+
+    // deliver relics
+    if(this.relicsHeld>0 && Phaser.Geom.Rectangle.Contains(this.altarZone,HP.x,HP.y)){
+      this.relicsDelivered+=this.relicsHeld; this.relicsHeld=0; this.updateHud();
+      this.altar.setTint(0x7df3b0); this.time.delayedCall(250,()=>this.altar.clearTint());
+      this.poof(this.altar.x,this.altar.y,0x7df3b0); SFX.deliver();
+      if(this.relicsDelivered>=TOTAL_RELICS) this.win();
+      else this.flash(`Relic set upon the altar. ${TOTAL_RELICS-this.relicsDelivered} remain in the dark.`); }
+
+    this.drawDarkness(); this.updateHud(); this.updateMinimap();
+  }
+
+  tryDash(vx,vy){ if(this.dashCd>0) return; const dx=vx||this.facing.x, dy=vy||this.facing.y, m=Math.hypot(dx,dy)||1;
+    this.dashDir={x:dx/m,y:dy/m}; this.dashT=200; this.dashCd=760; this.invuln=Math.max(this.invuln,250); SFX.dash(); }
+
+  doFlare(){ if(this.oil<18||this.flareCd>0){ if(this.oil<18) this.flash('Not enough oil to flare.'); return; }
+    this.oil-=18; this.flareCd=2600; this.flareLightT=600; SFX.flare();
+    this.cameras.main.flash(240,150,255,200); this.poof(this.hero.x,this.hero.y,0xffffff);
+    this.sparks.emitParticleAt(this.hero.x,this.hero.y,24);
+    this.grues.children.iterate(gr=>{ if(!gr||!gr.active)return;
+      const d=Phaser.Math.Distance.Between(gr.x,gr.y,this.hero.x,this.hero.y);
+      if(d<230){ gr.hp-=3; gr.windT=0; gr.lungeT=0; gr.clearTint();
+        const a=Phaser.Math.Angle.Between(this.hero.x,this.hero.y,gr.x,gr.y);
+        gr.setVelocity(Math.cos(a)*320,Math.sin(a)*320); if(gr.hp<=0) this.die(gr,0x9bff5a); } });
+    this.flash('You raise the lantern high — light erupts, and the grue shriek back.'); this.updateHud(); }
+
+  updateGrues(dt){ const HP=this.hero, base=70+this.relicsHeld*8;
+    this.grues.children.iterate(gr=>{ if(!gr||!gr.active) return;
+      const d=Phaser.Math.Distance.Between(gr.x,gr.y,HP.x,HP.y);
+      if(gr.lungeT>0){ gr.lungeT-=dt; }
+      else if(gr.windT>0){ gr.windT-=dt; gr.setVelocity(0,0); gr.setTint(0xff9a6a);
+        gr.setScale(1+0.16*Math.sin(this.time.now/40));
+        if(gr.windT<=0){ const a=Phaser.Math.Angle.Between(gr.x,gr.y,HP.x,HP.y);
+          gr.setVelocity(Math.cos(a)*270,Math.sin(a)*270); gr.lungeT=300; gr.setScale(1); SFX.growl(); } }
+      else { if(d<360) this.physics.moveToObject(gr,HP,base); else gr.setVelocity(0,0);
+        gr.lungeCd-=dt; if(d<150&&gr.lungeCd<=0){ gr.windT=420; gr.lungeCd=2600; } }
+      gr.setFlipX(gr.body.velocity.x<0);
+      if(d<120){ gr.hp-=dt/1000*(d<70?1.8:0.9); if(gr.windT<=0&&gr.lungeT<=0) gr.setTint(0x66ff88);
+        if(Math.random()<0.12) this.motes.emitParticleAt(gr.x,gr.y,1);
+        if(gr.hp<=0){ this.die(gr,0x9bff5a); return; } }
+      else if(gr.windT<=0&&gr.lungeT<=0) gr.clearTint();
+      if(d<26&&this.invuln<=0) this.damage(gr); }); }
+
+  updateItems(){ const HP=this.hero;
+    this.items.children.iterate(it=>{ if(!it||!it.active) return;
+      if(Phaser.Math.Distance.Between(it.x,it.y,HP.x,HP.y)<26){
+        if(it.kind==='oil'){ this.oil=Math.min(100,this.oil+38); this.flash('Lantern oil. The dark recedes a little.'); this.poof(it.x,it.y,0xffd27a); }
+        else { this.hp=Math.min(this.maxHp,this.hp+1); this.flash('A votive candle. Warmth returns to you.'); this.poof(it.x,it.y,0xff8aa0); }
+        SFX.pickup(); if(it.glow){ this.tweens.killTweensOf(it.glow); it.glow.destroy(); } it.destroy(); this.updateHud(); } }); }
+
+  doAttack(){ const HP=this.hero, f=this.facing, reach=58, cx=HP.x+f.x*34, cy=HP.y+f.y*34, a=Math.atan2(f.y,f.x);
+    SFX.swing();
+    this.swipe.clear().lineStyle(4,0x9bffc4,0.85).beginPath().arc(HP.x,HP.y,40,a-1.0,a+1.0).strokePath();
+    this.swipe.lineStyle(2,0xffffff,0.7).beginPath().arc(HP.x,HP.y,40,a-0.7,a+0.7).strokePath();
+    this.time.delayedCall(110,()=>this.swipe.clear());
+    this.sparks.emitParticleAt(cx,cy,10); let struck=false;
+    this.grues.children.iterate(gr=>{ if(!gr||!gr.active) return;
+      if(Phaser.Math.Distance.Between(cx,cy,gr.x,gr.y)<reach){ gr.hp-=1.2; struck=true;
+        gr.setVelocity((gr.x-HP.x)*3,(gr.y-HP.y)*3); if(gr.hp<=0) this.die(gr,0x9bff5a); } });
+    const tr=this.troll;
+    if(tr&&tr.active&&Phaser.Math.Distance.Between(cx,cy,tr.x,tr.y)<reach+8){ struck=true;
+      tr.hp-=1; tr.setTint(0xff9a6a); this.time.delayedCall(120,()=>tr.active&&tr.clearTint());
+      tr.setVelocity((tr.x-HP.x)*2.4,(tr.y-HP.y)*2.4); this.sparks.emitParticleAt(tr.x,tr.y,8);
+      if(tr.hp<=0){ this.die(tr,0x6cf0a8,18); this.freeze=90; this.cameras.main.shake(220,0.012);
+        this.spawnItemAt(tr.x,tr.y,'candle'); this.flash('The gate-thing crashes down — it leaves a candle, and the way into the deep is open.'); } }
+    const th=this.thief;
+    if(th&&th.active&&this.thiefState==='hunting'&&Phaser.Math.Distance.Between(cx,cy,th.x,th.y)<reach){ struck=true;
+      this.sparks.emitParticleAt(th.x,th.y,8); this.fleeThief(); this.flash('Your blade bites the shade — it recoils, robbed of its prize.'); }
+    if(struck) SFX.hit(); }
+
+  die(e,color,n){ this.motes.emitParticleAt(e.x,e.y,n||14); this.poof(e.x,e.y,color); SFX.hit(); e.destroy(); }
+
+  damage(src){ this.hp--; this.invuln=1300; this.freeze=70; this.updateHud(); this.cameras.main.shake(140,0.012); SFX.hurt();
+    this.hero.setTint(0xff5a5a); this.time.delayedCall(200,()=>this.hero.active&&this.hero.clearTint());
+    this.hitSparks.emitParticleAt(this.hero.x,this.hero.y,12);
+    const a=Phaser.Math.Angle.Between(src.x,src.y,this.hero.x,this.hero.y);
+    this.hero.setVelocity(Math.cos(a)*260,Math.sin(a)*260);
+    if(this.hp<=0) this.lose(); else this.flash('Cold teeth find you in the dark!'); }
+
+  poof(x,y,color){ const g=this.add.graphics().setDepth(9); let rr=4;
+    const t=this.time.addEvent({delay:16,repeat:14,callback:()=>{ g.clear().lineStyle(2,color,Math.max(0,1-rr/44)).strokeCircle(x,y,rr);
+      rr+=2.8; if(t.repeatCount===0) g.destroy(); }}); }
+
+  updateTroll(dt){ const tr=this.troll, HP=this.hero; if(!tr.active) return;
+    const d=Phaser.Math.Distance.Between(tr.x,tr.y,HP.x,HP.y);
+    if(d<300) this.physics.moveToObject(tr,HP,55); else tr.setVelocity(0,0);
+    tr.setFlipX(tr.body.velocity.x<0); if(d<34&&this.invuln<=0) this.damage(tr); }
+
+  updateThief(dt){ const th=this.thief, HP=this.hero;
+    if(this.thiefState==='asleep') return;
+    if(this.thiefState==='ready'){ this.thiefTimer-=dt;
+      if(this.thiefTimer<=0 && this.relicsHeld>0){ const a=Math.random()*Math.PI*2;
+        th.setPosition(HP.x+Math.cos(a)*260,HP.y+Math.sin(a)*260); th.setActive(true).setVisible(true).clearTint();
+        this.thiefState='hunting'; this.flash('A hooded shade slips from the dark, eyes on your spoils...'); } return; }
+    if(this.thiefState==='hunting'){ this.physics.moveToObject(th,HP,150); th.setFlipX(th.body.velocity.x<0);
+      if(Phaser.Math.Distance.Between(th.x,th.y,HP.x,HP.y)<26){
+        if(this.relicsHeld>0){ this.relicsHeld--; this.updateHud();
+          const d2=Phaser.Utils.Array.GetRandom(RELIC_DATA); this.spawnRelic(d2.ri,d2.name,d2.line);
+          this.flash('The shade snatches a relic and melts away! It is lost in the dark once more.'); }
+        this.fleeThief(); } return; }
+    if(this.thiefState==='fleeing'){ this.thiefTimer-=dt; th.setVelocity(Math.cos(th.fleeA)*220,Math.sin(th.fleeA)*220);
+      if(Math.random()<0.4) this.dust.emitParticleAt(th.x,th.y,1);
+      if(this.thiefTimer<=0){ th.setActive(false).setVisible(false).setPosition(-99,-99);
+        this.thiefState=this.relicsHeld>0?'ready':'asleep'; this.thiefTimer=9000+Math.random()*6000; } } }
+  fleeThief(){ const th=this.thief, HP=this.hero;
+    th.fleeA=Phaser.Math.Angle.Between(HP.x,HP.y,th.x,th.y); this.thiefState='fleeing'; this.thiefTimer=700; }
+
+  drawDarkness(){ const cam=this.cameras.main, d=this.dark;
+    d.clear(); d.fill(0x02050a,0.97,0,0,VIEW_W,VIEW_H);
+    ROOMS.forEach(r=>{ if(r.dark) return; const sx=r.x*T-cam.scrollX, sy=r.y*T-cam.scrollY;
+      this.litImg.setPosition(sx,sy).setScale(r.w*T,r.h*T); d.erase(this.litImg); });
+    const px=this.hero.x-cam.scrollX, py=this.hero.y-cam.scrollY, fl=0.9+Math.sin(this.time.now/80)*0.06;
+    const oilF=0.42+0.58*Phaser.Math.Clamp(this.oil/100,0,1);
+    let sc=0.78*oilF*fl; if(this.flareLightT>0) sc+=1.7*(this.flareLightT/600);
+    this.lightImg.setPosition(px,py).setScale(sc); d.erase(this.lightImg); }
+
+  updateMinimap(){ const g=this.mm, MW=150,MH=116,MX=VIEW_W-MW-14,MY=14;
+    g.clear(); g.fillStyle(0x02060a,0.72).fillRect(MX,MY,MW,MH); g.lineStyle(1,0x2f7a55,0.7).strokeRect(MX,MY,MW,MH);
+    const sx=MW/WORLD_W, sy=MH/WORLD_H, cur=this.roomAt(this.hero.x,this.hero.y);
+    ROOMS.forEach(r=>{ if(!this.visited[r.name]) return;
+      g.fillStyle(r===cur?0x49d79a:0x1d4a36, r===cur?0.9:0.7).fillRect(MX+r.x*T*sx,MY+r.y*T*sy,r.w*T*sx,r.h*T*sy); });
+    if(this.visited[SHRINE.name]) g.fillStyle(0x7df3b0,1).fillCircle(MX+this.altar.x*sx,MY+this.altar.y*sy,2.6);
+    g.fillStyle(0xffffff,1).fillCircle(MX+this.hero.x*sx,MY+this.hero.y*sy,2.8);
+    g.fillStyle(0x9bffc4,1).fillCircle(MX+this.hero.x*sx,MY+this.hero.y*sy,1.3); }
+
+  win(){ this.over=true; this.hero.setVelocity(0,0); SFX.win();
+    this.banner.setText('THE ALTAR IS WHOLE.\nFive relics burn in their hollows. The shrine floor\nsplits, and a secret stair winds down into a deeper dark.\nSomething older than the grue is waiting there.\n\n▸ Press R to begin the descent anew').setVisible(true);
+    this.cameras.main.flash(700,40,255,150); }
+  lose(){ this.over=true; this.hero.setVelocity(0,0); this.hero.setVisible(false); SFX.lose();
+    this.banner.setText('THE GRUE FEEDS.\nYour lantern gutters out forever.\n\n▸ Press R to try again').setColor('#ff8a8a').setVisible(true); }
+}
+
+const config={ type:Phaser.AUTO, parent:'game', width:VIEW_W, height:VIEW_H, backgroundColor:'#01020a',
+  physics:{default:'arcade',arcade:{debug:false}}, scene:Game };
+let GAME=null;
+function start(){ document.getElementById('intro').classList.add('hide'); SFX.init(); if(!GAME) GAME=new Phaser.Game(config); }
+document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!GAME) start(); });
+</script>
+</body>
+</html>
