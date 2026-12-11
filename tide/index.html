@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src &#39;self&#39;; script-src &#39;self&#39;; style-src &#39;self&#39;; style-src-attr &#39;unsafe-inline&#39;; img-src &#39;self&#39; data: blob:; font-src &#39;self&#39; data:; connect-src &#39;self&#39;; worker-src &#39;self&#39;; manifest-src &#39;self&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;; frame-src &#39;none&#39;; upgrade-insecure-requests">
+
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#d9d7cd">
+    <title>Tide — Notice your tides</title>
+    <meta name="description" data-i18n-attr="content:app.description" content="A calm mood journal: a daily check-in in a few taps, the periods of your life on one wheel, and a clear summary to bring to your therapist. Private, offline-first, encrypted sync if you want it.">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <script type="module" crossorigin src="./assets/main-BMdl4Tbu.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/preload-helper-C0iLDBG0.js">
+  <link rel="stylesheet" crossorigin href="./assets/preload-helper-DH7F8krx.css">
+  <link rel="stylesheet" crossorigin href="./assets/main-CwYH6bhR.css">
+  <script src="./sw-register.js" defer></script>
+<link rel="manifest" href="./manifest.webmanifest"></head>
+<body class="cx">
+    <nav class="l-nav" aria-label="Primary">
+        <div class="l-wrap">
+            <a class="l-brand" href="#"><img class="l-logo" src="./icon.svg" alt="" width="30" height="30">Tide</a>
+            <a href="#how" data-i18n="l.nav.how">How it works</a>
+            <a href="#privacy" data-i18n="l.nav.privacy">Privacy</a>
+            <button type="button" class="cx-btn l-lang" data-action="lang" data-i18n-attr="aria-label:l.nav.langLabel;title:l.nav.langLabel"><i data-icon="globe"></i><span data-i18n="l.nav.lang">Deutsch</span></button>
+            <button type="button" class="cx-btn" data-action="theme" data-i18n-attr="aria-label:l.nav.theme;title:l.nav.theme"><i data-icon="moon"></i></button>
+            <a class="cx-btn cx-btn--solid" href="app.html" data-i18n="l.nav.open">Open Tide</a>
+        </div>
+    </nav>
+
+    <main>
+        <section class="l-hero">
+            <div class="l-wrap">
+                <span class="cx-eyebrow cx-eyebrow--accent"><i data-icon="wave"></i><span data-i18n="l.hero.eyebrow">Mood journal · private by default</span></span>
+                <h1 data-i18n-html="l.hero.title">Notice your <em>tides</em>.</h1>
+                <p class="l-lead" data-i18n="l.hero.lead">A check-in a day, in a few taps: mood, energy, anxiety, sleep, what weighed and what helped. Over weeks the wheel shows the pattern — the low stretches, the steady ones, and what tends to come before them.</p>
+                <div class="l-cta">
+                    <a class="cx-btn cx-btn--solid cx-btn--lg" href="app.html"><i data-icon="smile"></i><span data-i18n="l.hero.cta">Check in now</span></a>
+                    <a class="cx-btn cx-btn--lg" href="#demo"><i data-icon="wheel"></i><span data-i18n="l.hero.demo">See the wheel</span></a>
+                </div>
+                <ul class="l-trust">
+                    <li><i data-icon="check"></i><span data-i18n="l.trust.1">No account needed</span></li>
+                    <li><i data-icon="device"></i><span data-i18n="l.trust.2">Stays on your device</span></li>
+                    <li><i data-icon="lock"></i><span data-i18n="l.trust.3">Optional end-to-end encrypted sync</span></li>
+                    <li><i data-icon="report"></i><span data-i18n="l.trust.4">A summary for your therapist</span></li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="l-section" id="how">
+            <div class="l-wrap">
+                <div class="l-section-head">
+                    <span class="cx-eyebrow" data-i18n="l.how.eyebrow">How it works</span>
+                    <h2 data-i18n="l.how.title">Small daily notes, a longer view</h2>
+                </div>
+                <div class="l-features">
+                    <article class="cx-sheet l-feature"><h3><i data-icon="smile"></i><span data-i18n="l.f1.title">Check in in ten seconds</span></h3><p class="cx-body" data-i18n="l.f1.body">Mood from very low to elevated, energy, anxiety and sleep — tap, tap, done. A line of text if you want.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="bookmark"></i><span data-i18n="l.f2.title">Periods on the rim</span></h3><p class="cx-body" data-i18n="l.f2.body">Mark the stretches that shape things: a low phase, a stressful month, a block of therapy. They sit around the wheel.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="cloudrain"></i><span data-i18n="l.f3.title">What weighed, what helped</span></h3><p class="cx-body" data-i18n="l.f3.body">Tag triggers like poor sleep or conflict, and care like medication, time outside or seeing people. Patterns show up over time.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="calendar"></i><span data-i18n="l.f4.title">Any stretch of time</span></h3><p class="cx-body" data-i18n="l.f4.body">The wheel starts with your last three months. Switch to a month, half a year or a year — or pick exact dates, like the weeks around a change in medication.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="report"></i><span data-i18n="l.f5.title">For your therapist</span></h3><p class="cx-body" data-i18n="l.f5.body">A clear summary for any range — averages, curves, periods, triggers and help. Your personal notes stay out unless you add them.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="hand"></i><span data-i18n="l.f6.title">Gentle, not pushy</span></h3><p class="cx-body" data-i18n="l.f6.body">No scores to beat. After several very low days Tide suggests reaching out and shows where to get help.</p></article>
+                </div>
+            </div>
+        </section>
+
+        <section class="l-section" id="demo">
+            <div class="l-wrap l-demo">
+                <div class="l-section-head">
+                    <span class="cx-eyebrow" data-i18n="l.demo.eyebrow">Try it</span>
+                    <h2 data-i18n="l.demo.title">A year of tides on one wheel</h2>
+                    <p class="cx-body" data-i18n="l.demo.body">Sample data: a busy season, a good stretch, a low patch, then a block of therapy and a slow recovery. Journal, mood, anxiety and sleep share one day axis — blue bars are lower moods, ochre ones better days.</p>
+                    <ol class="l-demo-steps cx-body">
+                        <li data-i18n-html="l.demo.s1">Drag the hand around to read any day.</li>
+                        <li data-i18n-html="l.demo.s2">Tap <em>Last 3 months</em> under the wheel and try <em>Last year</em>, or pick your own dates.</li>
+                        <li data-i18n-html="l.demo.s3">Tap <em>Fly into the ring</em> (or double-click the wheel) and fly over the days you've built.</li>
+                    </ol>
+                </div>
+                <div id="demo-wheel" class="cx-sheet"></div>
+            </div>
+        </section>
+
+        <section class="l-section" id="privacy">
+            <div class="l-wrap">
+                <div class="l-section-head">
+                    <span class="cx-eyebrow"><i data-icon="shield"></i><span data-i18n="l.privacy.eyebrow">Privacy</span></span>
+                    <h2 data-i18n="l.privacy.title">The most private thing you write</h2>
+                    <p class="cx-body" data-i18n="l.privacy.body">Tide needs no account and sends nothing anywhere. If you switch on sync, every check-in is encrypted on your device with a key only you hold; the server stores ciphertext it cannot read. A recovery key, shown once, gets you back in if you forget your password. Export everything as one file at any time.</p>
+                </div>
+                <a class="cx-btn cx-btn--solid cx-btn--lg" href="app.html"><i data-icon="wave"></i><span data-i18n="l.privacy.cta">Open Tide</span></a>
+            </div>
+        </section>
+    </main>
+
+    <footer class="l-foot">
+        <div class="l-wrap">
+            <p data-i18n="l.footer">Tide is a journal, not a medical device, and it does not replace professional help. If you are in crisis or thinking about harming yourself, call 112 (EU emergency) or, in Germany, the TelefonSeelsorge on 0800 111 0 111 — free and around the clock.</p>
+        </div>
+    </footer>
+</body>
+</html>

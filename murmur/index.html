@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src &#39;self&#39;; script-src &#39;self&#39; &#39;wasm-unsafe-eval&#39;; style-src &#39;self&#39;; style-src-attr &#39;unsafe-inline&#39;; img-src &#39;self&#39; data: blob:; font-src &#39;self&#39; data:; connect-src &#39;self&#39; https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src &#39;self&#39;; manifest-src &#39;self&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;; frame-src &#39;none&#39;; upgrade-insecure-requests">
+
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#e6d0cf">
+    <title>Murmur — Speak your day, read it back</title>
+    <meta name="description" data-i18n-attr="content:app.description" content="A voice diary that writes itself: talk for a minute, a speech model on your device turns it into text, and your days gather on one wheel. Whisper in the browser — no server, no account, nothing uploaded.">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <script type="module" crossorigin src="./assets/main-CyYM-MZB.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/lanes-CRN3p9sQ.js">
+  <link rel="stylesheet" crossorigin href="./assets/lanes-Bw-3otP4.css">
+  <link rel="stylesheet" crossorigin href="./assets/main-DrZI7VzF.css">
+  <script src="./sw-register.js" defer></script>
+<link rel="manifest" href="./manifest.webmanifest"></head>
+<body class="cx">
+    <nav class="l-nav" aria-label="Primary">
+        <div class="l-wrap">
+            <a class="l-brand" href="#"><img class="l-logo" src="./icon.svg" alt="" width="30" height="30">Murmur</a>
+            <a href="#features" data-i18n="l.nav.features">Features</a>
+            <a href="#how" data-i18n="l.nav.how">How it works</a>
+            <a href="#how" data-i18n="l.nav.how">How it works</a>
+            <a href="#privacy" data-i18n="l.nav.privacy">Privacy</a>
+            <button type="button" class="cx-btn l-lang" data-action="lang" data-i18n-attr="aria-label:l.nav.langLabel;title:l.nav.langLabel"><i data-icon="globe"></i><span data-i18n="l.nav.lang">Deutsch</span></button>
+            <button type="button" class="cx-btn" data-action="theme" data-i18n-attr="aria-label:l.nav.theme;title:l.nav.theme"><i data-icon="moon"></i></button>
+            <a class="cx-btn cx-btn--solid" href="app.html" data-i18n="l.nav.open">Open the app</a>
+        </div>
+    </nav>
+
+    <main>
+        <section class="l-hero">
+            <div class="l-wrap">
+                <span class="cx-eyebrow cx-eyebrow--accent"><i data-icon="mic"></i><span data-i18n="l.hero.eyebrow">Voice diary · speech model on your device</span></span>
+                <h1 data-i18n-html="l.hero.title">Say it. <em>Read it back.</em></h1>
+                <p class="l-lead" data-i18n="l.hero.lead">A diary you don’t have to write. Talk for a minute at the end of the day; a speech model in your browser writes it down, and the days gather around one wheel.</p>
+                <div class="l-cta">
+                    <a class="cx-btn cx-btn--solid cx-btn--lg" href="app.html"><i data-icon="mic"></i><span data-i18n="l.hero.cta">Start talking</span></a>
+                    <a class="cx-btn cx-btn--lg" href="#demo"><i data-icon="wheel"></i><span data-i18n="l.hero.demo">See a year of it</span></a>
+                </div>
+                <ul class="l-trust">
+                    <li><i data-icon="check"></i><span data-i18n="l.trust.1">No account needed</span></li>
+                    <li><i data-icon="device"></i><span data-i18n="l.trust.2">Your voice never leaves the device</span></li>
+                    <li><i data-icon="cloud"></i><span data-i18n="l.trust.3">Works offline once the model is loaded</span></li>
+                    <li><i data-icon="download"></i><span data-i18n="l.trust.4">Export text and sound any time</span></li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="l-section" id="features">
+            <div class="l-wrap">
+                <div class="l-section-head">
+                    <span class="cx-eyebrow" data-i18n="l.features.eyebrow">Features</span>
+                    <h2 data-i18n="l.features.title">A diary for people who don’t write diaries</h2>
+                </div>
+                <div class="l-features">
+                    <article class="cx-sheet l-feature"><h3><i data-icon="mic"></i><span data-i18n="l.f1.title">Talk instead of type</span></h3><p class="cx-body" data-i18n="l.f1.body">Press record, say what the day was, press stop. A minute of speech becomes a paragraph you can search later.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="device"></i><span data-i18n="l.f2.title">The model lives in your browser</span></h3><p class="cx-body" data-i18n="l.f2.body">Whisper runs on your own machine — on the graphics chip where there is one. Nothing is sent to a server, because there is none.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="globe"></i><span data-i18n="l.f3.title">Eighteen languages</span></h3><p class="cx-body" data-i18n="l.f3.body">German, English, French, Spanish, Italian and more. Pick the language you speak; switch whenever you do.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="wheel"></i><span data-i18n="l.f4.title">Your days on a wheel</span></h3><p class="cx-body" data-i18n="l.f4.body">How much you spoke, which days you starred, the chapters of your year — months at a glance, any day one drag away.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="headphones"></i><span data-i18n="l.f5.title">Listen again</span></h3><p class="cx-body" data-i18n="l.f5.body">The recording stays next to its text, if you want. Hear how you sounded that evening.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="download"></i><span data-i18n="l.f6.title">Yours to take along</span></h3><p class="cx-body" data-i18n="l.f6.body">The diary as a printable page, the text as a backup, the recordings as one ZIP. Optional sync is end-to-end encrypted.</p></article>
+                </div>
+            </div>
+        </section>
+
+        <section class="l-section" id="how">
+            <div class="l-wrap">
+                <div class="l-section-head">
+                    <span class="cx-eyebrow"><i data-icon="route"></i><span data-i18n="l.how.eyebrow">How it works</span></span>
+                    <h2 data-i18n="l.how.title">Three steps, once</h2>
+                </div>
+                <ol class="l-steps">
+                    <li data-i18n-html="l.how.1"><strong>Open the app</strong> and press record. The first time, your browser asks for the microphone.</li>
+                    <li data-i18n-html="l.how.2"><strong>The model arrives</strong> — about 80 to 200 MB, once. After that it starts in seconds and works without a connection.</li>
+                    <li data-i18n-html="l.how.3"><strong>Speak.</strong> The text appears while the model works; correct a word if you like, star the days that matter.</li>
+                </ol>
+            </div>
+        </section>
+
+        <section class="l-section" id="how">
+            <div class="l-wrap">
+                <div class="l-section-head">
+                    <span class="cx-eyebrow"><i data-icon="route"></i><span data-i18n="l.how.eyebrow">How it works</span></span>
+                    <h2 data-i18n="l.how.title">Three steps, once</h2>
+                </div>
+                <ol class="l-steps cx-body">
+                    <li data-i18n-html="l.how.1"><strong>Open the app</strong> and press record. The first time, your browser asks for the microphone.</li>
+                    <li data-i18n-html="l.how.2"><strong>The model arrives</strong> — about 80 to 200 MB, once. After that it starts in seconds and works without a connection.</li>
+                    <li data-i18n-html="l.how.3"><strong>Speak.</strong> The text appears while the model works; correct a word if you like, star the days that matter.</li>
+                </ol>
+            </div>
+        </section>
+
+        <section class="l-section" id="demo">
+            <div class="l-wrap l-demo">
+                <div class="l-section-head">
+                    <span class="cx-eyebrow" data-i18n="l.demo.eyebrow">Try it</span>
+                    <h2 data-i18n="l.demo.title">A year of evenings</h2>
+                    <p class="cx-body" data-i18n="l.demo.body">This is sample data. The bars are minutes of voice, the dots are entries, the hatched section is the chapter that is running.</p>
+                    <ol class="l-demo-steps cx-body">
+                        <li data-i18n-html="l.demo.s1">Drag the hand around to read any day.</li>
+                        <li data-i18n-html="l.demo.s2">Tap <em>Last 3 months</em> under the wheel to see a month or the whole year.</li>
+                    </ol>
+                </div>
+                <div id="demo-wheel" class="cx-sheet"></div>
+            </div>
+        </section>
+
+        <section class="l-section" id="privacy">
+            <div class="l-wrap">
+                <div class="l-section-head">
+                    <span class="cx-eyebrow"><i data-icon="shield"></i><span data-i18n="l.privacy.eyebrow">Privacy</span></span>
+                    <h2 data-i18n="l.privacy.title">A diary nobody else hears</h2>
+                    <p class="cx-body" data-i18n="l.privacy.body">Murmur has no server that could listen. The speech model is downloaded once from Hugging Face and then runs in your browser; the sound and the words stay on your device. If you switch on sync, the text is encrypted with a key only you have — recordings are never synced.</p>
+                </div>
+                <a class="cx-btn cx-btn--solid cx-btn--lg" href="app.html"><i data-icon="mic"></i><span data-i18n="l.privacy.cta">Open Murmur</span></a>
+            </div>
+        </section>
+    </main>
+
+    <footer class="l-foot">
+        <div class="l-wrap" data-i18n="l.footer">Murmur · built on Codex, the journal wheel and the app kit. Speech model: Whisper (OpenAI, Apache-2.0).</div>
+    </footer>
+</body>
+</html>

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src &#39;self&#39;; script-src &#39;self&#39;; style-src &#39;self&#39;; style-src-attr &#39;unsafe-inline&#39;; img-src &#39;self&#39; data: blob:; font-src &#39;self&#39; data:; connect-src &#39;self&#39;; worker-src &#39;self&#39;; manifest-src &#39;self&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;; frame-src &#39;none&#39;; upgrade-insecure-requests">
+
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#e6ccb0">
+    <title>Atelier — Mix your own colours</title>
+    <meta name="description" data-i18n-attr="content:app.description" content="A studio for Codex themes: pick paper, ink and an accent, let Atelier mix the other pigments, check the contrast and take the compiled CSS with you — free to use under CC BY 4.0.">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <script type="module" crossorigin src="./assets/main-DBFGPxib.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/colorwheel-DDpV2TC0.js">
+  <link rel="stylesheet" crossorigin href="./assets/colorwheel-CJ9jzLat.css">
+  <link rel="stylesheet" crossorigin href="./assets/main-BPn7b78e.css">
+  <script src="./sw-register.js" defer></script>
+<link rel="manifest" href="./manifest.webmanifest"></head>
+<body class="cx">
+    <nav class="l-nav" aria-label="Primary">
+        <div class="l-wrap">
+            <a class="l-brand" href="#"><img class="l-logo" src="./icon.svg" alt="" width="30" height="30">Atelier</a>
+            <a href="#features" data-i18n="l.nav.features">Features</a>
+            <a href="#license" data-i18n="l.nav.license">Licence</a>
+            <button type="button" class="cx-btn l-lang" data-action="lang" data-i18n-attr="aria-label:l.nav.langLabel;title:l.nav.langLabel"><i data-icon="globe"></i><span data-i18n="l.nav.lang">Deutsch</span></button>
+            <button type="button" class="cx-btn" data-action="theme" data-i18n-attr="aria-label:l.nav.theme;title:l.nav.theme"><i data-icon="moon"></i></button>
+            <a class="cx-btn cx-btn--solid" href="app.html" data-i18n="l.nav.open">Open the studio</a>
+        </div>
+    </nav>
+
+    <main>
+        <section class="l-hero">
+            <div class="l-wrap">
+                <span class="cx-eyebrow cx-eyebrow--accent"><i data-icon="palette"></i><span data-i18n="l.hero.eyebrow">Theme studio for Codex</span></span>
+                <h1 data-i18n-html="l.hero.title">Mix your own <em>colours</em>.</h1>
+                <p class="l-lead" data-i18n="l.hero.lead">Pick a paper, an ink and one accent. Atelier mixes the twelve other pigments, checks every contrast on paper and at night, and hands you one compiled CSS file.</p>
+                <div class="l-cta">
+                    <a class="cx-btn cx-btn--solid cx-btn--lg" href="app.html"><i data-icon="brush"></i><span data-i18n="l.hero.cta">Start mixing</span></a>
+                    <a class="cx-btn cx-btn--lg" href="#wheel"><i data-icon="palette"></i><span data-i18n="l.hero.demo">Turn the colour wheel</span></a>
+                </div>
+                <ul class="l-trust">
+                    <li><i data-icon="shield"></i><span data-i18n="l.trust.1">The exported CSS is free (CC BY 4.0)</span></li>
+                    <li><i data-icon="check"></i><span data-i18n="l.trust.2">No account needed</span></li>
+                    <li><i data-icon="device"></i><span data-i18n="l.trust.3">Works offline</span></li>
+                    <li><i data-icon="eye"></i><span data-i18n="l.trust.4">Contrast checked</span></li>
+                </ul>
+                <ul class="l-presets" id="presets" aria-hidden="true"></ul>
+            </div>
+        </section>
+
+        <section class="l-section" id="features">
+            <div class="l-wrap">
+                <div class="l-section-head">
+                    <span class="cx-eyebrow" data-i18n="l.features.eyebrow">Features</span>
+                    <h2 data-i18n="l.features.title">A small studio</h2>
+                </div>
+                <div class="l-features">
+                    <article class="cx-sheet l-feature"><h3><i data-icon="palette"></i><span data-i18n="l.f1.title">Colour wheel and three seeds</span></h3><p class="cx-body" data-i18n="l.f1.body">Paper, ink, accent — for the day sheet and the night sheet. Everything else is mixed from them; drag any colour around the wheel, or turn all pigments at once.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="palette"></i><span data-i18n="l.f2.title">Thirteen pigments</span></h3><p class="cx-body" data-i18n="l.f2.body">Ochre, moss, verdigris, plum, slate … leaning towards your ink and lifted until they read on your paper.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="eye"></i><span data-i18n="l.f3.title">Contrast, checked</span></h3><p class="cx-body" data-i18n="l.f3.body">Ink at 7 : 1, text pigments at 4.5, marks at 3 — in both themes. One click lifts what falls short.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="grid"></i><span data-i18n="l.f4.title">Shadows and hatching</span></h3><p class="cx-body" data-i18n="l.f4.body">A seeded pen draws every edge and shadow: eight hatching styles, six ways to tremble, shake, density, angle — reroll until the page looks like yours.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="download"></i><span data-i18n="l.f5.title">One compiled file</span></h3><p class="cx-body" data-i18n="l.f5.body">All of Codex in one CSS, or just the variant, or a specimen page — typefaces embedded if you like.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="share"></i><span data-i18n="l.f6.title">Share and remix</span></h3><p class="cx-body" data-i18n="l.f6.body">Post a theme with its own picture on X, Bluesky, Mastodon and co., send it as a link, or publish it in the gallery for others to like and remix.</p></article>
+                </div>
+            </div>
+        </section>
+
+        <section class="l-section" id="wheel">
+            <div class="l-wrap l-demo">
+                <div class="l-section-head">
+                    <span class="cx-eyebrow cx-eyebrow--accent"><i data-icon="palette"></i><span data-i18n="l.cw.eyebrow">Try it</span></span>
+                    <h2 data-i18n="l.cw.title">Turn the colour wheel</h2>
+                    <p class="cx-body" data-i18n="l.cw.body">Every colour of a theme sits on one wheel. Drag a mark and watch the card change — nothing is saved here.</p>
+                    <div class="cx-sheet l-cw-card" id="cw-card">
+                        <span class="cx-eyebrow cx-eyebrow--accent"><i data-icon="brush"></i><span data-i18n="l.cw.cardEyebrow">Specimen</span></span>
+                        <h3 class="cx-title" data-i18n="preview.title">Ink on laid paper</h3>
+                        <p class="cx-body" data-i18n="preview.body">A quiet page to judge the theme by.</p>
+                        <div class="cx-btn-row" inert><span class="cx-btn cx-btn--solid"><i data-icon="plus"></i><span data-i18n="preview.add">Add</span></span><span class="cx-btn"><i data-icon="edit"></i><span data-i18n="preview.edit">Edit</span></span></div>
+                    </div>
+                </div>
+                <div id="demo-colorwheel" class="cx-sheet"></div>
+            </div>
+        </section>
+
+        <section class="l-section" id="pen">
+            <div class="l-wrap">
+                <div class="l-section-head">
+                    <span class="cx-eyebrow cx-eyebrow--accent"><i data-icon="brush"></i><span data-i18n="l.pen.eyebrow">Try it</span></span>
+                    <h2 data-i18n="l.pen.title">Choose your pen</h2>
+                    <p class="cx-body" data-i18n="l.pen.body">Hatching and trembling, drawn live by the same seeded pen Atelier exports. Nothing is saved here.</p>
+                </div>
+                <div class="l-pen">
+                    <div class="cx-sheet" id="pen-demo-panel"></div>
+                    <div class="cx-sheet l-pen-card" id="pen-demo-card">
+                        <span class="cx-eyebrow cx-eyebrow--accent"><i data-icon="brush"></i><span data-i18n="l.cw.cardEyebrow">Specimen</span></span>
+                        <h3 class="cx-title" data-i18n="preview.title">Ink on laid paper</h3>
+                        <p class="cx-body" data-i18n="preview.body">A quiet page to judge the theme by.</p>
+                        <div class="cx-btn-row" inert><button type="button" class="cx-btn cx-btn--solid"><i data-icon="plus"></i><span data-i18n="preview.add">Add</span></button><button type="button" class="cx-btn"><i data-icon="edit"></i><span data-i18n="preview.edit">Edit</span></button></div>
+                        <div class="cx-chips" inert><button type="button" class="cx-chip" aria-pressed="true"><i data-icon="edit"></i><span data-i18n="preview.chip1">Sketch</span></button><button type="button" class="cx-chip" aria-pressed="false"><i data-icon="brush"></i><span data-i18n="preview.chip2">Watercolour</span></button></div>
+                        <div class="cx-callout"><p class="cx-callout__title"><i data-icon="bulb"></i><span data-i18n="preview.calloutTitle">A callout</span></p><p class="cx-body" data-i18n="preview.callout">For the one thing on the page that matters most.</p></div>
+                        <span class="cx-hatched l-pen-hatched"><i data-icon="grid"></i><span data-i18n="shadow.sample">Hatched card</span></span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="l-section" id="license">
+            <div class="l-wrap">
+                <div class="l-section-head">
+                    <span class="cx-eyebrow"><i data-icon="shield"></i><span data-i18n="l.license.eyebrow">Licence</span></span>
+                    <h2 data-i18n="l.license.title">The CSS is yours, the studio is ours</h2>
+                    <p class="cx-body" data-i18n="l.license.body">Every file you export — the full CSS, the variant or the specimen — is free to use, change and share, also commercially, under Creative Commons Attribution 4.0. Just credit “Codex theme by kurbln, made with Atelier”. The typefaces come under the SIL Open Font License. The Atelier app and its source code are not part of that licence.</p>
+                    <p class="cx-note"><i data-icon="lock"></i><span data-i18n="l.privacy">No account, no tracking. Your themes stay on your device; switch on sync and they are encrypted before they leave it.</span></p>
+                </div>
+                <a class="cx-btn cx-btn--solid cx-btn--lg" href="app.html"><i data-icon="palette"></i><span data-i18n="l.license.cta">Open Atelier</span></a>
+            </div>
+        </section>
+    </main>
+
+    <footer class="l-foot">
+        <div class="l-wrap" data-i18n="l.footer">Atelier · © kurbln, all rights reserved · exported CSS: CC BY 4.0 · built on Codex, the journal wheel and the app kit.</div>
+    </footer>
+</body>
+</html>

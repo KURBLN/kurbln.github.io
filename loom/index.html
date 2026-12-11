@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src &#39;self&#39;; script-src &#39;self&#39; &#39;wasm-unsafe-eval&#39;; style-src &#39;self&#39;; style-src-attr &#39;unsafe-inline&#39;; img-src &#39;self&#39; data: blob:; font-src &#39;self&#39; data:; connect-src &#39;self&#39; https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src &#39;self&#39;; manifest-src &#39;self&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;; frame-src &#39;none&#39;; upgrade-insecure-requests">
+
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#c9dedb">
+    <title>Loom — Notes that find each other</title>
+    <meta name="description" data-i18n-attr="content:app.description" content="A notebook that reads along: a language model on your device understands what each note is about, finds the ones that belong together, gathers them into threads and lets you search by meaning — in any mix of languages. No server, no account.">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <script type="module" crossorigin src="./assets/main-gl6JxJ_8.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/lanes-CMVncfJI.js">
+  <link rel="stylesheet" crossorigin href="./assets/lanes-B-bV-ofA.css">
+  <link rel="stylesheet" crossorigin href="./assets/main-DrZI7VzF.css">
+  <script src="./sw-register.js" defer></script>
+<link rel="manifest" href="./manifest.webmanifest"></head>
+<body class="cx">
+    <nav class="l-nav" aria-label="Primary">
+        <div class="l-wrap">
+            <a class="l-brand" href="#"><img class="l-logo" src="./icon.svg" alt="" width="30" height="30">Loom</a>
+            <a href="#features" data-i18n="l.nav.features">Features</a>
+            <a href="#how" data-i18n="l.nav.how">How it works</a>
+            <a href="#privacy" data-i18n="l.nav.privacy">Privacy</a>
+            <button type="button" class="cx-btn l-lang" data-action="lang" data-i18n-attr="aria-label:l.nav.langLabel;title:l.nav.langLabel"><i data-icon="globe"></i><span data-i18n="l.nav.lang">Deutsch</span></button>
+            <button type="button" class="cx-btn" data-action="theme" data-i18n-attr="aria-label:l.nav.theme;title:l.nav.theme"><i data-icon="moon"></i></button>
+            <a class="cx-btn cx-btn--solid" href="app.html" data-i18n="l.nav.open">Open the app</a>
+        </div>
+    </nav>
+
+    <main>
+        <section class="l-hero">
+            <div class="l-wrap">
+                <span class="cx-eyebrow cx-eyebrow--accent"><i data-icon="thread"></i><span data-i18n="l.hero.eyebrow">Notebook · language model on your device</span></span>
+                <h1 data-i18n-html="l.hero.title">Notes that <em>find each other</em>.</h1>
+                <p class="l-lead" data-i18n="l.hero.lead">Write a thought down and forget where you put it. Loom reads along, notices when today’s note picks up one from March, and weaves them into threads — on your device, in whatever language you think.</p>
+                <div class="l-cta">
+                    <a class="cx-btn cx-btn--solid cx-btn--lg" href="app.html"><i data-icon="edit"></i><span data-i18n="l.hero.cta">Start a notebook</span></a>
+                    <a class="cx-btn cx-btn--lg" href="#demo"><i data-icon="wheel"></i><span data-i18n="l.hero.demo">See the threads</span></a>
+                </div>
+                <ul class="l-trust">
+                    <li><i data-icon="check"></i><span data-i18n="l.trust.1">No account needed</span></li>
+                    <li><i data-icon="device"></i><span data-i18n="l.trust.2">Your notes never leave the device</span></li>
+                    <li><i data-icon="cloud"></i><span data-i18n="l.trust.3">Works offline once the model is loaded</span></li>
+                    <li><i data-icon="download"></i><span data-i18n="l.trust.4">Export any time</span></li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="l-section" id="features">
+            <div class="l-wrap">
+                <div class="l-section-head">
+                    <span class="cx-eyebrow" data-i18n="l.features.eyebrow">Features</span>
+                    <h2 data-i18n="l.features.title">A notebook with a memory</h2>
+                </div>
+                <div class="l-features">
+                    <article class="cx-sheet l-feature"><h3><i data-icon="search"></i><span data-i18n="l.f1.title">Search by meaning</span></h3><p class="cx-body" data-i18n="l.f1.body">Ask “what did I think about patience?” and find the note that never used the word. Meaning, not keywords.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="thread"></i><span data-i18n="l.f2.title">Threads that fill themselves</span></h3><p class="cx-body" data-i18n="l.f2.body">Name a theme in a sentence. The model sorts fitting notes into it — the ones you wrote months ago, too. Pin by hand whenever you disagree.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="link"></i><span data-i18n="l.f3.title">Echoes</span></h3><p class="cx-body" data-i18n="l.f3.body">When a new note resembles an old one, Loom marks the day. See how a thought keeps coming back.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="globe"></i><span data-i18n="l.f4.title">Any mix of languages</span></h3><p class="cx-body" data-i18n="l.f4.body">A German note and an English one about the same thing end up side by side. Fifty languages, no setting.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="sparkle"></i><span data-i18n="l.f5.title">The model lives in your browser</span></h3><p class="cx-body" data-i18n="l.f5.body">About 120 MB, downloaded once. After that it reads a note in a blink, offline, on your own processor.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="wheel"></i><span data-i18n="l.f6.title">Threads on a wheel</span></h3><p class="cx-body" data-i18n="l.f6.body">Every thread as a stretch of your year, hatched while it is still being spun. Export them as a page, as text or as a backup.</p></article>
+                </div>
+            </div>
+        </section>
+
+        <section class="l-section" id="how">
+            <div class="l-wrap">
+                <div class="l-section-head">
+                    <span class="cx-eyebrow"><i data-icon="route"></i><span data-i18n="l.how.eyebrow">How it works</span></span>
+                    <h2 data-i18n="l.how.title">Three steps, once</h2>
+                </div>
+                <ol class="l-steps">
+                    <li data-i18n-html="l.how.1"><strong>Write.</strong> One thought per note, as it comes. Loom is a plain, fast notebook from the first second.</li>
+                    <li data-i18n-html="l.how.2"><strong>Let the model in</strong> — about 120 MB, once. It reads your notes on the device and remembers what each is about.</li>
+                    <li data-i18n-html="l.how.3"><strong>Follow the threads.</strong> Name your themes, search by meaning, open a note and see its kin.</li>
+                </ol>
+            </div>
+        </section>
+
+        <section class="l-section" id="demo">
+            <div class="l-wrap l-demo">
+                <div class="l-section-head">
+                    <span class="cx-eyebrow" data-i18n="l.demo.eyebrow">Try it</span>
+                    <h2 data-i18n="l.demo.title">A year of threads</h2>
+                    <p class="cx-body" data-i18n="l.demo.body">This is sample data. Each band in the outer lane is a thread from its first to its last note; hatched ones are still being spun. Rings mark the days an old thought came back.</p>
+                    <ol class="l-demo-steps cx-body">
+                        <li data-i18n-html="l.demo.s1">Drag the hand around to read any day.</li>
+                        <li data-i18n-html="l.demo.s2">Tap <em>Echoes</em> to see which earlier note a day picks up.</li>
+                    </ol>
+                </div>
+                <div id="demo-wheel" class="cx-sheet"></div>
+            </div>
+        </section>
+
+        <section class="l-section" id="privacy">
+            <div class="l-wrap">
+                <div class="l-section-head">
+                    <span class="cx-eyebrow"><i data-icon="shield"></i><span data-i18n="l.privacy.eyebrow">Privacy</span></span>
+                    <h2 data-i18n="l.privacy.title">Read by a model, seen by no one</h2>
+                    <p class="cx-body" data-i18n="l.privacy.body">Loom has no server that could read your notes. The language model is downloaded once from Hugging Face and then runs in your browser; your notes and what the model remembers about them stay on your device. If you switch on sync, the notes are encrypted with a key only you have.</p>
+                </div>
+                <a class="cx-btn cx-btn--solid cx-btn--lg" href="app.html"><i data-icon="thread"></i><span data-i18n="l.privacy.cta">Open Loom</span></a>
+            </div>
+        </section>
+    </main>
+
+    <footer class="l-foot">
+        <div class="l-wrap" data-i18n="l.footer">Loom · built on Codex, the journal wheel and the app kit. Language model: multilingual MiniLM (sentence-transformers, Apache-2.0).</div>
+    </footer>
+</body>
+</html>

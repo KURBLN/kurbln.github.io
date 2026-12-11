@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src &#39;self&#39;; script-src &#39;self&#39; &#39;wasm-unsafe-eval&#39;; style-src &#39;self&#39;; style-src-attr &#39;unsafe-inline&#39;; img-src &#39;self&#39; data: blob:; font-src &#39;self&#39; data:; connect-src &#39;self&#39; https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src &#39;self&#39;; manifest-src &#39;self&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;; frame-src &#39;none&#39;; upgrade-insecure-requests">
+
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#ecd98c">
+    <title>Glimpse — Photos you find with words</title>
+    <meta name="description" data-i18n-attr="content:app.description" content="A photo diary that knows what is in the pictures: a vision model on your device looks at each photo, suggests tags and lets you search in plain words — “the dog on the beach” — in German or English. The photos never leave the device.">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <script type="module" crossorigin src="./assets/main-84_EPjpg.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/lanes-DknKka9H.js">
+  <link rel="stylesheet" crossorigin href="./assets/lanes-DkPmh0id.css">
+  <link rel="stylesheet" crossorigin href="./assets/main-DrZI7VzF.css">
+  <script src="./sw-register.js" defer></script>
+<link rel="manifest" href="./manifest.webmanifest"></head>
+<body class="cx">
+    <nav class="l-nav" aria-label="Primary">
+        <div class="l-wrap">
+            <a class="l-brand" href="#"><img class="l-logo" src="./icon.svg" alt="" width="30" height="30">Glimpse</a>
+            <a href="#features" data-i18n="l.nav.features">Features</a>
+            <a href="#how" data-i18n="l.nav.how">How it works</a>
+            <a href="#privacy" data-i18n="l.nav.privacy">Privacy</a>
+            <button type="button" class="cx-btn l-lang" data-action="lang" data-i18n-attr="aria-label:l.nav.langLabel;title:l.nav.langLabel"><i data-icon="globe"></i><span data-i18n="l.nav.lang">Deutsch</span></button>
+            <button type="button" class="cx-btn" data-action="theme" data-i18n-attr="aria-label:l.nav.theme;title:l.nav.theme"><i data-icon="moon"></i></button>
+            <a class="cx-btn cx-btn--solid" href="app.html" data-i18n="l.nav.open">Open the app</a>
+        </div>
+    </nav>
+
+    <main>
+        <section class="l-hero">
+            <div class="l-wrap">
+                <span class="cx-eyebrow cx-eyebrow--accent"><i data-icon="camera"></i><span data-i18n="l.hero.eyebrow">Photo diary · vision model on your device</span></span>
+                <h1 data-i18n-html="l.hero.title">Find the photo <em>by saying what is in it</em>.</h1>
+                <p class="l-lead" data-i18n="l.hero.lead">A few photos a day, kept on your device. A vision model looks at each one, tags it and lets you search in plain words — without a single picture going to a cloud.</p>
+                <div class="l-cta">
+                    <a class="cx-btn cx-btn--solid cx-btn--lg" href="app.html"><i data-icon="plus"></i><span data-i18n="l.hero.cta">Add the first photos</span></a>
+                    <a class="cx-btn cx-btn--lg" href="#demo"><i data-icon="wheel"></i><span data-i18n="l.hero.demo">See a year of it</span></a>
+                </div>
+                <ul class="l-trust">
+                    <li><i data-icon="check"></i><span data-i18n="l.trust.1">No account needed</span></li>
+                    <li><i data-icon="device"></i><span data-i18n="l.trust.2">Your photos never leave the device</span></li>
+                    <li><i data-icon="cloud"></i><span data-i18n="l.trust.3">Works offline once the model is loaded</span></li>
+                    <li><i data-icon="download"></i><span data-i18n="l.trust.4">Export photos and captions any time</span></li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="l-section" id="features">
+            <div class="l-wrap">
+                <div class="l-section-head">
+                    <span class="cx-eyebrow" data-i18n="l.features.eyebrow">Features</span>
+                    <h2 data-i18n="l.features.title">A shoebox that knows what is inside</h2>
+                </div>
+                <div class="l-features">
+                    <article class="cx-sheet l-feature"><h3><i data-icon="search"></i><span data-i18n="l.f1.title">Search in plain words</span></h3><p class="cx-body" data-i18n="l.f1.body">“Dog on the beach”, “Geburtstagskuchen”, “red bicycle”: the model compares your words with what it saw in every photo. German and English, no keywords needed.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="tag"></i><span data-i18n="l.f2.title">Tags without typing</span></h3><p class="cx-body" data-i18n="l.f2.body">People, food, mountains, night — each new photo gets up to three tags from the model. Change them with a tap; the model then leaves them alone.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="sparkle"></i><span data-i18n="l.f3.title">The model lives in your browser</span></h3><p class="cx-body" data-i18n="l.f3.body">SigLIP 2 runs on your own machine. About 95 MB for the eye, once; the part that understands free search is a separate download you only fetch if you want it.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="wheel"></i><span data-i18n="l.f4.title">Your days on a wheel</span></h3><p class="cx-body" data-i18n="l.f4.body">How much you photographed, where the favourites are, which trips shaped the year — months at a glance, any day one drag away.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="image"></i><span data-i18n="l.f5.title">Small and tidy</span></h3><p class="cx-body" data-i18n="l.f5.body">Photos are scaled to a sensible size and put on the day they were taken. A year fits on a phone.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="download"></i><span data-i18n="l.f6.title">Yours to take along</span></h3><p class="cx-body" data-i18n="l.f6.body">A contact sheet to print, captions and tags as a backup, all photos as one ZIP. Optional sync covers captions and tags, end-to-end encrypted.</p></article>
+                </div>
+            </div>
+        </section>
+
+        <section class="l-section" id="how">
+            <div class="l-wrap">
+                <div class="l-section-head">
+                    <span class="cx-eyebrow"><i data-icon="route"></i><span data-i18n="l.how.eyebrow">How it works</span></span>
+                    <h2 data-i18n="l.how.title">Three steps, once</h2>
+                </div>
+                <ol class="l-steps">
+                    <li data-i18n-html="l.how.1"><strong>Add photos</strong> — from the camera roll or by dropping files. They land on the day they were taken.</li>
+                    <li data-i18n-html="l.how.2"><strong>Let the model look</strong> — about 95 MB, once. It sees each photo on the device and suggests tags.</li>
+                    <li data-i18n-html="l.how.3"><strong>Search.</strong> Type what you remember of the picture. For free search, fetch the second part of the model when you first need it.</li>
+                </ol>
+            </div>
+        </section>
+
+        <section class="l-section" id="demo">
+            <div class="l-wrap l-demo">
+                <div class="l-section-head">
+                    <span class="cx-eyebrow" data-i18n="l.demo.eyebrow">Try it</span>
+                    <h2 data-i18n="l.demo.title">A year in pictures</h2>
+                    <p class="cx-body" data-i18n="l.demo.body">This is sample data, without the pictures. The bars are photos per day, the squares favourites, the hatched section the album that is running.</p>
+                    <ol class="l-demo-steps cx-body">
+                        <li data-i18n-html="l.demo.s1">Drag the hand around to read any day.</li>
+                        <li data-i18n-html="l.demo.s2">Tap <em>Last 3 months</em> under the wheel to see a month or the whole year.</li>
+                    </ol>
+                </div>
+                <div id="demo-wheel" class="cx-sheet"></div>
+            </div>
+        </section>
+
+        <section class="l-section" id="privacy">
+            <div class="l-wrap">
+                <div class="l-section-head">
+                    <span class="cx-eyebrow"><i data-icon="shield"></i><span data-i18n="l.privacy.eyebrow">Privacy</span></span>
+                    <h2 data-i18n="l.privacy.title">Looked at by a model, seen by no one</h2>
+                    <p class="cx-body" data-i18n="l.privacy.body">Glimpse has no server your photos could be sent to. The vision model is downloaded once from Hugging Face and then runs in your browser; the pictures and what the model saw in them stay on your device. If you switch on sync, captions and tags are encrypted with a key only you have — photos are never synced.</p>
+                </div>
+                <a class="cx-btn cx-btn--solid cx-btn--lg" href="app.html"><i data-icon="camera"></i><span data-i18n="l.privacy.cta">Open Glimpse</span></a>
+            </div>
+        </section>
+    </main>
+
+    <footer class="l-foot">
+        <div class="l-wrap" data-i18n="l.footer">Glimpse · built on Codex, the journal wheel and the app kit. Vision model: SigLIP 2 (Google, Apache-2.0).</div>
+    </footer>
+</body>
+</html>

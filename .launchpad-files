@@ -1,0 +1,8 @@
+apps
+assets
+icon.svg
+index.html
+manifest.webmanifest
+sw-register.js
+sw.js
+workbox-0bb07689.js

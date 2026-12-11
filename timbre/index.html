@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src &#39;self&#39;; script-src &#39;self&#39;; style-src &#39;self&#39;; style-src-attr &#39;unsafe-inline&#39;; img-src &#39;self&#39; data: blob:; font-src &#39;self&#39; data:; connect-src &#39;self&#39; https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src &#39;self&#39;; manifest-src &#39;self&#39;; object-src &#39;none&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;; frame-src &#39;none&#39;; upgrade-insecure-requests">
+
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#d9d5df">
+    <title>Timbre — Voices, made on your device</title>
+    <meta name="description" data-i18n-attr="content:app.description" content="Text to speech that runs in your browser: clone a voice from a short clip, shape its age, timbre, mood and accent, and keep every take on one wheel. ZONOS3-Mini on WebGPU, no server, no account.">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <script type="module" crossorigin src="./assets/main-BQFKi6Ts.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/audio-skXFfm62.js">
+  <link rel="stylesheet" crossorigin href="./assets/audio-R_xdrg03.css">
+  <link rel="stylesheet" crossorigin href="./assets/main-DZloh9Hx.css">
+  <script src="./sw-register.js" defer></script>
+<link rel="manifest" href="./manifest.webmanifest"></head>
+<body class="cx">
+    <nav class="l-nav" aria-label="Primary">
+        <div class="l-wrap">
+            <a class="l-brand" href="#"><img class="l-logo" src="./icon.svg" alt="" width="30" height="30">Timbre</a>
+            <a href="#features" data-i18n="l.nav.features">Features</a>
+            <a href="#how" data-i18n="l.nav.how">How it works</a>
+            <a href="#privacy" data-i18n="l.nav.privacy">Privacy</a>
+            <button type="button" class="cx-btn l-lang" data-action="lang" data-i18n-attr="aria-label:l.nav.langLabel;title:l.nav.langLabel"><i data-icon="globe"></i><span data-i18n="l.nav.lang">Deutsch</span></button>
+            <button type="button" class="cx-btn" data-action="theme" data-i18n-attr="aria-label:l.nav.theme;title:l.nav.theme"><i data-icon="moon"></i></button>
+            <a class="cx-btn cx-btn--solid" href="app.html" data-i18n="l.nav.open">Open the studio</a>
+        </div>
+    </nav>
+
+    <main>
+        <section class="l-hero">
+            <div class="l-wrap">
+                <span class="cx-eyebrow cx-eyebrow--accent"><i data-icon="mic"></i><span data-i18n="l.hero.eyebrow">Text to speech · on your device</span></span>
+                <h1 data-i18n-html="l.hero.title">Any voice, <em>made right here</em>.</h1>
+                <p class="l-lead" data-i18n="l.hero.lead">Type a line and hear it spoken – in a voice from the library, your own from a short clip, or one you design with sliders: age, timbre, mood, accent. The model runs in your browser on the graphics card.</p>
+                <div class="l-cta">
+                    <a class="cx-btn cx-btn--solid cx-btn--lg" href="app.html" data-pen-always><i data-icon="play"></i><span data-i18n="l.hero.cta">Open the studio</span></a>
+                    <a class="cx-btn cx-btn--lg" href="#demo"><i data-icon="wheel"></i><span data-i18n="l.hero.demo">See the wheel</span></a>
+                </div>
+                <ul class="l-trust">
+                    <li><i data-icon="device"></i><span data-i18n="l.trust.1">No account, no server</span></li>
+                    <li><i data-icon="shield"></i><span data-i18n="l.trust.2">Your voice clips stay on your device</span></li>
+                    <li><i data-icon="download"></i><span data-i18n="l.trust.3">Works offline after one download</span></li>
+                    <li><i data-icon="globe"></i><span data-i18n="l.trust.4">43 languages</span></li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="l-section" id="features">
+            <div class="l-wrap">
+                <div class="l-section-head">
+                    <span class="cx-eyebrow" data-i18n="l.features.eyebrow">Features</span>
+                    <h2 data-i18n="l.features.title">A small recording studio</h2>
+                </div>
+                <div class="l-features">
+                    <article class="cx-sheet l-feature"><h3><i data-icon="bolt"></i><span data-i18n="l.f1.title">Runs on your GPU</span></h3><p class="cx-body" data-i18n="l.f1.body">ZONOS3-Mini by Zyphra, in the browser with WebGPU. Audio starts streaming before the sentence is finished.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="mic"></i><span data-i18n="l.f2.title">Clone a voice</span></h3><p class="cx-body" data-i18n="l.f2.body">Five to fifteen seconds of clean speech – uploaded or recorded on the spot – and Timbre speaks with that voice.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="palette"></i><span data-i18n="l.f3.title">Design a voice</span></h3><p class="cx-body" data-i18n="l.f3.body">Gender, age, pitch, husky or bright, phone or studio, regional accents. Coloured zones show how far a slider can go.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="smile"></i><span data-i18n="l.f4.title">Direct the delivery</span></h3><p class="cx-body" data-i18n="l.f4.body">Whisper or project, hurry or linger, happy, sad or scared – for the whole text or a single word.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="wheel"></i><span data-i18n="l.f5.title">Every take on the wheel</span></h3><p class="cx-body" data-i18n="l.f5.body">Takes land on a wheel of days, projects on its rim. Keep the good ones, make any take again from its seed.</p></article>
+                    <article class="cx-sheet l-feature"><h3><i data-icon="settings"></i><span data-i18n="l.f6.title">All the dials</span></h3><p class="cx-body" data-i18n="l.f6.body">Sampling, seed, guidance, LACI, recording conditions, decoders and streaming – everything the model offers, in plain view.</p></article>
+                </div>
+            </div>
+        </section>
+
+        <section class="l-section" id="how">
+            <div class="l-wrap">
+                <div class="l-section-head">
+                    <span class="cx-eyebrow"><i data-icon="route"></i><span data-i18n="l.how.eyebrow">How it works</span></span>
+                    <h2 data-i18n="l.how.title">Three steps, then it’s yours</h2>
+                </div>
+                <ol class="l-how cx-body">
+                    <li><i data-icon="download"></i><span data-i18n-html="l.how.1"><strong>Load the model once.</strong> About 920 MB from Hugging Face into your browser’s cache.</span></li>
+                    <li><i data-icon="people"></i><span data-i18n-html="l.how.2"><strong>Pick or make a voice.</strong> From the library, from a clip, from a blend of two – or let the model surprise you.</span></li>
+                    <li><i data-icon="headphones"></i><span data-i18n-html="l.how.3"><strong>Type and listen.</strong> Shape the voice, keep the takes you like, download them as WAV.</span></li>
+                </ol>
+                <p class="cx-note"><i data-icon="info"></i><span data-i18n="l.how.req">Needs a browser with WebGPU: current Chrome, Edge or Brave on a computer, or Safari 26. A dedicated or Apple-silicon GPU is much faster than an integrated one.</span></p>
+            </div>
+        </section>
+
+        <section class="l-section" id="demo">
+            <div class="l-wrap l-demo">
+                <div class="l-section-head">
+                    <span class="cx-eyebrow" data-i18n="l.demo.eyebrow">Try it</span>
+                    <h2 data-i18n="l.demo.title">A year of takes on one wheel</h2>
+                    <p class="cx-body" data-i18n="l.demo.body">Sample data. Dots are takes in their voice’s colour, bars the minutes of audio, squares the kept ones. Open projects are hatched on the rim.</p>
+                    <ol class="l-demo-steps cx-body">
+                        <li data-i18n-html="l.demo.s1">Drag the hand around to read any day.</li>
+                        <li data-i18n-html="l.demo.s2">Tap the span under the wheel (<em>Last 12 months</em>) to zoom into a month or look ahead.</li>
+                    </ol>
+                </div>
+                <div id="demo-wheel" class="cx-sheet"></div>
+            </div>
+        </section>
+
+        <section class="l-section" id="privacy">
+            <div class="l-wrap">
+                <div class="l-section-head">
+                    <span class="cx-eyebrow"><i data-icon="shield"></i><span data-i18n="l.privacy.eyebrow">Privacy</span></span>
+                    <h2 data-i18n="l.privacy.title">Your voice stays yours</h2>
+                    <p class="cx-body" data-i18n="l.privacy.body">Text and audio never leave your device – Hugging Face only serves the model files. Own voice clips are kept in this browser and never sync. If you turn on sync, takes travel end-to-end encrypted as words and settings. Please only clone voices with their owner’s consent.</p>
+                </div>
+                <a class="cx-btn cx-btn--solid cx-btn--lg" href="app.html"><i data-icon="mic"></i><span data-i18n="l.privacy.cta">Open Timbre</span></a>
+            </div>
+        </section>
+    </main>
+
+    <footer class="l-foot">
+        <div class="l-wrap" data-i18n="l.footer">Timbre · speech model ZONOS3-Mini by Zyphra (Apache 2.0), web engine MIT · built on Codex, the journal wheel and the app kit.</div>
+    </footer>
+</body>
+</html>

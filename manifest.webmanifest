@@ -1,0 +1,1 @@
+{"name":"Launchpad","short_name":"Launchpad","description":"Small, calm apps by kurbln — local-first, private, in English and German.","start_url":"index.html","display":"standalone","background_color":"#111a2e","theme_color":"#111a2e","lang":"en","scope":"./","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}
