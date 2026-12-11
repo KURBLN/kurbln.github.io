@@ -1,0 +1,1060 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>NEON DRIFT — Tunnel Flyer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --accent:#00e5ff;
+    --bg:#05010f;
+  }
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html,body{ width:100%; height:100%; overflow:hidden; background:#05010f; }
+  body{
+    font-family:'Orbitron', ui-monospace, 'Segoe UI', monospace;
+    color:#eaf6ff; -webkit-user-select:none; user-select:none;
+    touch-action:none;
+  }
+  #c{ position:fixed; inset:0; display:block; width:100%; height:100%; }
+
+  /* subtle scanlines + vignette over the canvas */
+  #fx{
+    position:fixed; inset:0; pointer-events:none; z-index:5;
+    background:
+      radial-gradient(120% 120% at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.55) 100%);
+    mix-blend-mode:normal;
+  }
+  #fx::after{
+    content:""; position:absolute; inset:0;
+    background:repeating-linear-gradient(to bottom, rgba(255,255,255,0.03) 0 1px, rgba(0,0,0,0) 1px 3px);
+    opacity:.35;
+  }
+
+  /* ---------- HUD ---------- */
+  #hud{ position:fixed; inset:0; z-index:10; pointer-events:none; }
+  .hud-corner{ position:absolute; padding:18px 22px; }
+  #distWrap{ top:0; left:0; }
+  #distLabel{ font-size:11px; letter-spacing:3px; opacity:.7; }
+  #dist{ font-size:44px; font-weight:900; line-height:1;
+    text-shadow:0 0 14px var(--accent), 0 0 30px rgba(0,229,255,.35); }
+  #dist small{ font-size:16px; opacity:.7; margin-left:4px; font-weight:500; }
+  #combo{ margin-top:4px; font-size:15px; font-weight:900; letter-spacing:3px; color:#ffd54a;
+    text-shadow:0 0 12px rgba(255,213,74,.7); min-height:18px; }
+  #rightHud{ top:0; right:0; text-align:right; }
+  #rightHud .row{ font-size:12px; letter-spacing:2px; opacity:.85; margin-bottom:6px; }
+  #rightHud .row b{ font-weight:900; color:#fff; text-shadow:0 0 10px var(--accent); }
+
+  #speedWrap{ position:absolute; left:22px; bottom:22px; width:190px; }
+  #speedLabel{ font-size:10px; letter-spacing:3px; opacity:.6; margin-bottom:6px; }
+  #speedBar{ height:6px; border:1px solid rgba(255,255,255,.25); border-radius:4px; overflow:hidden; }
+  #speedFill{ height:100%; width:10%; background:var(--accent);
+    box-shadow:0 0 12px var(--accent); transition:width .1s linear; }
+
+  #banner{
+    position:absolute; top:20%; left:50%; transform:translate(-50%,-50%) scale(.9);
+    font-size:34px; font-weight:900; letter-spacing:8px; opacity:0;
+    text-shadow:0 0 20px var(--accent); white-space:nowrap;
+  }
+  #banner.show{ animation:bannerPop 1.7s ease forwards; }
+  @keyframes bannerPop{
+    0%{opacity:0; transform:translate(-50%,-50%) scale(.7);}
+    18%{opacity:1; transform:translate(-50%,-50%) scale(1);}
+    75%{opacity:1; transform:translate(-50%,-50%) scale(1);}
+    100%{opacity:0; transform:translate(-50%,-50%) scale(1.05);}
+  }
+
+  #tick{
+    position:absolute; left:50%; top:62%; transform:translate(-50%,-50%);
+    font-size:22px; font-weight:900; letter-spacing:4px; opacity:0; color:#fff;
+    text-shadow:0 0 16px var(--accent);
+  }
+  #tick.show{ animation:tickPop .6s ease forwards; }
+  @keyframes tickPop{ 0%{opacity:0; transform:translate(-50%,-40%) scale(.6);} 30%{opacity:1;} 100%{opacity:0; transform:translate(-50%,-70%) scale(1);} }
+
+  #hitflash{ position:fixed; inset:0; z-index:8; background:#ff1830; opacity:0; pointer-events:none; }
+
+  #mute{ position:absolute; right:18px; bottom:18px; font-size:10px; letter-spacing:2px; opacity:.5; }
+  #fxHud{ position:absolute; top:96px; left:50%; transform:translateX(-50%); white-space:nowrap;
+    font-size:12px; font-weight:900; letter-spacing:2px; text-shadow:0 0 10px currentColor; }
+  #shieldHud{ position:absolute; top:66px; left:50%; transform:translateX(-50%); display:none;
+    font-size:13px; font-weight:900; letter-spacing:3px; color:#7cf9ff;
+    text-shadow:0 0 14px #7cf9ff; padding:5px 14px; border:1px solid rgba(124,249,255,.55);
+    border-radius:16px; background:rgba(6,16,26,.4); }
+  #tiltBtn{ position:absolute; right:16px; bottom:46px; pointer-events:auto; cursor:pointer;
+    display:none; padding:8px 14px; border:1px solid var(--accent); border-radius:20px;
+    font-size:11px; letter-spacing:2px; color:#eaf6ff; background:rgba(6,10,26,.6);
+    box-shadow:0 0 14px rgba(0,229,255,.2); }
+
+  /* ---------- Overlays ---------- */
+  .screen{
+    position:fixed; inset:0; z-index:20; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center;
+    background:radial-gradient(120% 120% at 50% 40%, rgba(10,2,26,.55), rgba(3,1,10,.9));
+    backdrop-filter:blur(2px);
+  }
+  .screen.hidden{ display:none; }
+  .title{
+    font-size:clamp(42px, 9vw, 96px); font-weight:900; letter-spacing:10px;
+    background:linear-gradient(180deg,#fff, var(--accent));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    text-shadow:0 0 42px rgba(0,229,255,.45); line-height:1;
+  }
+  .subtitle{ margin-top:6px; font-size:13px; letter-spacing:6px; opacity:.7; }
+  .panel{
+    margin-top:34px; padding:22px 30px; max-width:440px;
+    border:1px solid rgba(0,229,255,.35); border-radius:14px;
+    background:rgba(6,10,26,.5); box-shadow:0 0 40px rgba(0,229,255,.12) inset;
+    font-size:14px; line-height:1.9; letter-spacing:1px;
+  }
+  .panel b{ color:#fff; text-shadow:0 0 10px var(--accent); }
+  .keycap{ display:inline-block; min-width:26px; padding:2px 8px; margin:0 2px;
+    border:1px solid rgba(255,255,255,.4); border-radius:6px; font-weight:700; font-size:13px; }
+  .btn{
+    margin-top:30px; pointer-events:auto; cursor:pointer;
+    padding:16px 46px; font-family:inherit; font-size:18px; font-weight:900; letter-spacing:5px;
+    color:#03121a; background:var(--accent); border:none; border-radius:12px;
+    box-shadow:0 0 30px var(--accent); transition:transform .12s ease, box-shadow .12s ease;
+  }
+  .btn:hover{ transform:translateY(-2px) scale(1.03); box-shadow:0 0 46px var(--accent); }
+  .btn:active{ transform:translateY(0) scale(.99); }
+  .hint{ margin-top:18px; font-size:11px; letter-spacing:3px; opacity:.55; }
+  .go-stats{ margin-top:26px; font-size:16px; letter-spacing:2px; line-height:2.1; }
+  .go-stats .big{ font-size:40px; font-weight:900; color:#fff; text-shadow:0 0 18px var(--accent); }
+  .go-title{ font-size:clamp(34px,7vw,64px); font-weight:900; letter-spacing:8px; color:#ff3b5c;
+    text-shadow:0 0 30px rgba(255,59,92,.6); }
+  #loadErr{ position:fixed; inset:0; z-index:40; display:none; align-items:center; justify-content:center;
+    padding:40px; text-align:center; font-size:15px; line-height:1.8; color:#ffd7de; background:#0a0210; }
+</style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="fx"></div>
+  <div id="hitflash"></div>
+
+  <div id="hud">
+    <div class="hud-corner" id="distWrap">
+      <div id="distLabel">DISTANCE</div>
+      <div id="dist">0<small>m</small></div>
+      <div id="combo"></div>
+    </div>
+    <div class="hud-corner" id="rightHud">
+      <div class="row">BEST&nbsp; <b id="best">0</b></div>
+      <div class="row">GATES&nbsp; <b id="gates">0</b></div>
+      <div class="row">ORBS&nbsp; <b id="orbs">0</b></div>
+    </div>
+    <div id="speedWrap">
+      <div id="speedLabel">VELOCITY</div>
+      <div id="speedBar"><div id="speedFill"></div></div>
+    </div>
+    <div id="banner"></div>
+    <div id="tick"></div>
+    <div id="shieldHud">◈ SHIELD</div>
+    <div id="fxHud"></div>
+    <div id="mute">M · SOUND ON</div>
+    <div id="tiltBtn">TILT: OFF</div>
+  </div>
+
+  <!-- Start -->
+  <div class="screen" id="startScreen">
+    <div class="title">NEON DRIFT</div>
+    <div class="subtitle">DATA-STREAM RUNNER</div>
+    <div class="panel">
+      <div style="margin-bottom:14px; line-height:1.7; color:#bfe9ff;">
+        The <b>GRID</b> is caving in. You're the last <b>courier</b> riding the data-stream down through the dying network — thread the firewalls, recover fragments, jack subroutines, and get as deep as you can before the sector collapses behind you.
+      </div>
+      Spin the tunnel so the <b>gap</b> lines up with your ship, then fly through it.<br>
+      <span class="keycap">◀</span><span class="keycap">▶</span> or <span class="keycap">A</span><span class="keycap">D</span> to steer &nbsp;·&nbsp; on touch, hold the <b>left</b> or <b>right</b> half of the screen.<br>
+      On a phone, <b>tilt to steer</b> — it turns on when you tap PLAY and allow motion access; toggle it any time with the <b>TILT</b> button.<br>
+      Grab the gold <b>orbs</b> dead-center in the gaps to build a combo, and ride the <b>coin showers</b> when they appear. Catch powerups to push your run further: <b>◈ shield</b> (survive a hit), <b>time&nbsp;warp</b> (slows the tunnel), <b>ghost</b> (fly through walls), <b>precision</b> (smaller hitbox) and <b>magnet</b> (auto-grab orbs). It gets faster and tighter the deeper you go. Don't hit the wall.
+    </div>
+    <button class="btn" id="playBtn">PLAY</button>
+    <div class="hint">PRESS SPACE TO START</div>
+  </div>
+
+  <!-- Pause -->
+  <div class="screen hidden" id="pauseScreen">
+    <div class="title" style="font-size:clamp(34px,7vw,64px)">PAUSED</div>
+    <button class="btn" id="resumeBtn">RESUME</button>
+    <div class="hint">PRESS P OR ESC TO RESUME</div>
+  </div>
+
+  <!-- Game Over -->
+  <div class="screen hidden" id="overScreen">
+    <div class="go-title">SIGNAL LOST</div>
+    <div style="font-size:11px; letter-spacing:3px; opacity:.55; margin-top:8px;">THE GRID RECLAIMS ANOTHER COURIER</div>
+    <div class="go-stats">
+      <div><span class="big" id="finalDist">0</span> m</div>
+      <div>GATES <b id="finalGates">0</b> &nbsp;·&nbsp; ORBS <b id="finalOrbs">0</b> &nbsp;·&nbsp; BEST <b id="finalBest">0</b></div>
+      <div id="newBest" style="color:#ffe45c; display:none; margin-top:6px;">★ NEW BEST ★</div>
+    </div>
+    <button class="btn" id="retryBtn">RETRY</button>
+    <div class="hint">PRESS SPACE TO RETRY</div>
+  </div>
+
+  <div id="loadErr">
+    <div>
+      Couldn't load the 3D engine.<br>
+      Please open this file in an up-to-date Chrome, Edge, Firefox or Safari with an internet connection.<br>
+      <span id="loadErrMsg" style="opacity:.6; font-size:12px;"></span>
+    </div>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <!-- boot watchdog: classic script runs even if the module below fails to load -->
+  <script>
+    window.__neonBooted = false;
+    setTimeout(function(){
+      if(!window.__neonBooted){
+        var e = document.getElementById('loadErr');
+        if(e){ e.style.display = 'flex';
+          var m = document.getElementById('loadErrMsg');
+          if(m) m.textContent = 'The 3D engine did not start — check your internet connection (it loads from a CDN) or try Chrome / Edge / Firefox / Safari.';
+        }
+      }
+    }, 4500);
+  </script>
+
+  <script type="module">
+  // Core engine by direct URL so it does NOT depend on import-map support.
+  import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+  /* ============================================================
+     NEON DRIFT — a synthwave tunnel flyer
+     Genre: rotate-the-tunnel reflex dodger (Tunnel Rush lineage)
+     Controls: ← → / A D  (or hold left/right screen half)
+     ============================================================ */
+
+  // ---------- math helpers ----------
+  const TAU = Math.PI * 2;
+  const clamp = (x,a,b)=> x<a?a : x>b?b : x;
+  const lerp  = (a,b,t)=> a + (b-a)*t;
+  const rand  = (a,b)=> a + Math.random()*(b-a);
+  const norm  = a => { a %= TAU; if(a<-Math.PI) a+=TAU; if(a>Math.PI) a-=TAU; return a; };      // -> (-PI, PI]
+  const norm2 = a => { a %= TAU; if(a<0) a+=TAU; return a; };                                    // -> [0, TAU)
+  const angDist = (a,b)=> Math.abs(norm(a-b));
+
+  // ---------- tunables ----------
+  const R          = 6;            // tunnel radius
+  const SHIP_ANGLE = -Math.PI/2;   // ship fixed at bottom of the ring (screen space)
+  const SHIP_R     = R * 0.66;
+  const SHIP_Z     = 1.2;
+  const CAM_Z      = 7.6;
+  const SPAWN_Z    = -160;
+  const REMOVE_Z   = 10;
+  const SHIP_HALF  = 0.14;         // ship angular half-width for fair collisions
+  const STEER_SIGN = -1;           // single sign for ALL inputs (keys, touch, gyro). Flip to +1 to reverse everything.
+  const SPEED_MIN  = 40, SPEED_MAX = 110;
+  const RAMP       = 4400;   // distance over which difficulty eases to its max (bigger = gentler curve)
+  const FOG_NEAR   = 26, FOG_FAR = 150;
+
+  const ZONES = [
+    { name:'I · SURFACE NET',  accent:0x00e5ff, accent2:0xff2bd6, grid:0x0a97c0, fog:0x05010f },
+    { name:'II · THE STACK',   accent:0xff2bd6, accent2:0x00e5ff, grid:0xb01a90, fog:0x0a0113 },
+    { name:'III · DEEP CACHE', accent:0xb15bff, accent2:0x39ff9a, grid:0x6a25c0, fog:0x08010f },
+    { name:'IV · THE FIREWALL',accent:0xff8a1a, accent2:0x00e5ff, grid:0xb0500f, fog:0x0f0608 },
+    { name:'V · CORRUPTION',   accent:0x39ff9a, accent2:0xff2bd6, grid:0x14b060, fog:0x02100b },
+    { name:'VI · THE KERNEL',  accent:0xff3b5c, accent2:0xffd54a, grid:0xb01530, fog:0x120309 },
+  ];
+
+  // ---------- DOM ----------
+  const $ = id => document.getElementById(id);
+  const el = {
+    dist:$('dist'), best:$('best'), gates:$('gates'), orbs:$('orbs'), combo:$('combo'), speedFill:$('speedFill'),
+    banner:$('banner'), tick:$('tick'), hitflash:$('hitflash'), mute:$('mute'), tiltBtn:$('tiltBtn'), shieldHud:$('shieldHud'), fxHud:$('fxHud'),
+    startScreen:$('startScreen'), pauseScreen:$('pauseScreen'), overScreen:$('overScreen'),
+    finalDist:$('finalDist'), finalGates:$('finalGates'), finalOrbs:$('finalOrbs'), finalBest:$('finalBest'), newBest:$('newBest'),
+    loadErr:$('loadErr'), loadErrMsg:$('loadErrMsg'),
+  };
+  const setAccentCss = hex => document.documentElement.style.setProperty('--accent', '#'+hex.toString(16).padStart(6,'0'));
+
+  // ---------- renderer / scene / camera ----------
+  let renderer, scene, camera, composer = null, bloom = null, usePost = false;
+  const canvas = $('c');
+
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias:true, powerPreference:'high-performance' });
+  } catch(e){ showLoadError(e); throw e; }
+
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1, 2));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(ZONES[0].fog);
+  scene.fog = new THREE.Fog(ZONES[0].fog, FOG_NEAR, FOG_FAR);
+
+  camera = new THREE.PerspectiveCamera(72, innerWidth/innerHeight, 0.1, 400);
+  camera.position.set(0, 0, CAM_Z);
+
+  window.__neonBooted = true;   // core engine is alive → cancels the watchdog
+
+  // Bloom is a progressive enhancement. If the post-processing add-ons fail to
+  // load (older browser / flaky CDN), the game still renders with a plain pass.
+  (async function initPost(){
+    try {
+      const base = 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/';
+      const [ecm, rpm, ubm, opm] = await Promise.all([
+        import(base + 'EffectComposer.js'),
+        import(base + 'RenderPass.js'),
+        import(base + 'UnrealBloomPass.js'),
+        import(base + 'OutputPass.js'),
+      ]);
+      composer = new ecm.EffectComposer(renderer);
+      composer.addPass(new rpm.RenderPass(scene, camera));
+      bloom = new ubm.UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 1.05, 0.6, 0.12);
+      composer.addPass(bloom);
+      composer.addPass(new opm.OutputPass());
+      composer.setSize(innerWidth, innerHeight);
+      usePost = true;
+    } catch(e){ usePost = false; console.warn('NEON DRIFT: bloom disabled, running plain render.', e); }
+  })();
+
+  // lights (subtle — most things are unlit neon)
+  scene.add(new THREE.AmbientLight(0x203040, 0.6));
+  const shipLight = new THREE.PointLight(0x66eaff, 2.2, 22, 2);
+  shipLight.position.set(0, -SHIP_R, SHIP_Z+1);
+  scene.add(shipLight);
+
+  // ---------- world group (tunnel + obstacles rotate together) ----------
+  const world = new THREE.Group();
+  scene.add(world);
+
+  // ---------- tunnel shell with scrolling neon grid ----------
+  // subtle "tech corridor" panel texture: soft major/minor seams + small junction dots
+  function makeTunnelTexture(){
+    const s = 512, cvs = document.createElement('canvas'); cvs.width = cvs.height = s;
+    const x = cvs.getContext('2d'); x.clearRect(0,0,s,s);
+    const W = a => 'rgba(255,255,255,'+a+')';
+    const cols = 12, rows = 8;
+    // (straight longitudinal lines removed — the wavy neon rails provide the lengthwise motif)
+    // cross rings (along length) — gentle, alternating
+    for(let j=0;j<=rows;j++){
+      const py = (j/rows)*s, major = j % 2 === 0;
+      x.strokeStyle = W(major ? 0.42 : 0.10); x.lineWidth = major ? 2 : 1;
+      x.beginPath(); x.moveTo(0,py); x.lineTo(s,py); x.stroke();
+    }
+    // small junction dots on the panel-seam intersections (subtle)
+    for(let i=0;i<cols;i+=3){
+      for(let j=0;j<=rows;j+=2){
+        const px=(i/cols)*s, py=(j/rows)*s;
+        x.fillStyle = W(0.45); x.beginPath(); x.arc(px,py,2.5,0,TAU); x.fill();
+      }
+    }
+    const t = new THREE.CanvasTexture(cvs);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(1, 6);
+    return t;
+  }
+  const gridTex = makeTunnelTexture();
+  const gridMat = new THREE.MeshBasicMaterial({
+    map:gridTex, color:ZONES[0].grid, side:THREE.BackSide,
+    transparent:true, opacity:0.38, blending:THREE.AdditiveBlending, depthWrite:false, fog:true,
+  });
+  const tunnelGeo = new THREE.CylinderGeometry(R, R, 220, 48, 1, true);
+  const tunnel = new THREE.Mesh(tunnelGeo, gridMat);
+  tunnel.rotation.x = Math.PI/2;   // lie along Z
+  tunnel.position.z = -85;
+  world.add(tunnel);
+
+  // faint solid inner shell so the tube reads as a surface, not just lines
+  const shellMat = new THREE.MeshBasicMaterial({ color:0x0a0620, side:THREE.BackSide, transparent:true, opacity:0.28, depthWrite:false, fog:true });
+  const shell = new THREE.Mesh(new THREE.CylinderGeometry(R*1.005, R*1.005, 220, 48, 1, true), shellMat);
+  shell.rotation.x = Math.PI/2; shell.position.z = -85;
+  world.add(shell);
+
+  // ---- wavy longitudinal neon rails: gentle sine that travels with, and grows with, speed ----
+  const railMat = new THREE.LineBasicMaterial({ color:ZONES[0].accent2, transparent:true, opacity:0.6, fog:true });
+  const N_RAILS = 4, RAIL_SEGS = 80, RAIL_Z0 = 20, RAIL_Z1 = -195, RAIL_RAD = R*0.985;
+  const RAIL_FREQ = TAU/72, RAIL_AMP_BASE = 0.04, RAIL_AMP_VEL = 0.13, RAIL_SCROLL = 0.06;
+  let railPhase = 0;
+  const rails = [];
+  for(let i=0;i<N_RAILS;i++){
+    const positions = new Float32Array((RAIL_SEGS+1)*3);
+    const geo = new THREE.BufferGeometry();
+    const attr = new THREE.BufferAttribute(positions, 3); attr.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('position', attr);
+    const line = new THREE.Line(geo, railMat);
+    world.add(line);
+    rails.push({ line, baseAng:(i/N_RAILS)*TAU, positions });
+  }
+  function updateRails(velNorm, scrollSpeed, dt){
+    railPhase -= scrollSpeed * dt * RAIL_SCROLL;
+    const amp = RAIL_AMP_BASE + RAIL_AMP_VEL * clamp(velNorm, 0, 1);
+    for(const r of rails){
+      const p = r.positions;
+      for(let k=0;k<=RAIL_SEGS;k++){
+        const f = k/RAIL_SEGS, z = RAIL_Z0 + (RAIL_Z1-RAIL_Z0)*f;
+        const ang = r.baseAng + amp * Math.sin(RAIL_FREQ*z + railPhase);
+        const idx = k*3;
+        p[idx]   = RAIL_RAD*Math.cos(ang);
+        p[idx+1] = RAIL_RAD*Math.sin(ang);
+        p[idx+2] = z;
+      }
+      r.line.geometry.attributes.position.needsUpdate = true;
+    }
+  }
+  updateRails(0, 0, 0);   // populate initial geometry
+
+  // ---- decorative rib rings that rush toward the camera (depth + motion) ----
+  const RIB_GAP = 28;
+  const RIB_N = Math.ceil((REMOVE_Z - SPAWN_Z) / RIB_GAP) + 2;
+  const ribGeo = new THREE.TorusGeometry(R*0.97, 0.055, 6, 48);
+  const ribMat = new THREE.MeshBasicMaterial({ color:ZONES[0].accent2, transparent:true, opacity:0.2, blending:THREE.AdditiveBlending, depthWrite:false, fog:true });
+  const ribs = [];
+  for(let i=0;i<RIB_N;i++){
+    const m = new THREE.Mesh(ribGeo, ribMat);
+    m.position.z = SPAWN_Z + i*RIB_GAP;
+    scene.add(m); ribs.push(m);
+  }
+  function moveRibs(spd, dt){
+    const span = RIB_N * RIB_GAP;
+    for(const m of ribs){ m.position.z += spd*dt; if(m.position.z > REMOVE_Z) m.position.z -= span; }
+  }
+
+  // ---------- barriers ----------
+  const barrierMat = new THREE.MeshBasicMaterial({ color:ZONES[0].accent, side:THREE.DoubleSide, fog:true });
+  const edgeMat    = new THREE.MeshBasicMaterial({ color:0xffffff, side:THREE.DoubleSide, transparent:true, opacity:0.9, fog:true });
+
+  // collectible orbs (shared geometry/materials — never disposed per-obstacle)
+  const orbGeo     = new THREE.IcosahedronGeometry(0.42, 0);
+  const orbMat     = new THREE.MeshBasicMaterial({ color:0xffd54a, fog:false });
+  const orbHaloGeo = new THREE.CircleGeometry(0.8, 20);
+  const orbHaloMat = new THREE.MeshBasicMaterial({ color:0xffd54a, transparent:true, opacity:0.5, blending:THREE.AdditiveBlending, depthWrite:false, fog:false });
+
+  // shield pickup (rare) — distinct cyan ring icon
+  const shieldGeo     = new THREE.TorusGeometry(0.42, 0.12, 8, 22);
+  const shieldMat     = new THREE.MeshBasicMaterial({ color:0x7cf9ff, fog:false });
+  const shieldHaloGeo = new THREE.CircleGeometry(0.85, 22);
+  const shieldHaloMat = new THREE.MeshBasicMaterial({ color:0x7cf9ff, transparent:true, opacity:0.5, blending:THREE.AdditiveBlending, depthWrite:false, fog:false });
+
+  // extra timed powerups — each pickup has a distinct shape + colour
+  const octaGeo = new THREE.OctahedronGeometry(0.48, 0);
+  const magGeo  = new THREE.TorusGeometry(0.4, 0.14, 8, 20);
+  const puMat  = hex => new THREE.MeshBasicMaterial({ color:hex, fog:false });
+  const puHalo = hex => new THREE.MeshBasicMaterial({ color:hex, transparent:true, opacity:0.5, blending:THREE.AdditiveBlending, depthWrite:false, fog:false });
+  const PUP = {
+    coin:  { geo:orbGeo,    mat:orbMat,          halo:orbHaloMat },
+    shield:{ geo:shieldGeo, mat:shieldMat,       halo:shieldHaloMat },
+    slow:  { geo:octaGeo,   mat:puMat(0xb07cff), halo:puHalo(0xb07cff) },
+    phase: { geo:octaGeo,   mat:puMat(0x8effb0), halo:puHalo(0x8effb0) },
+    slim:  { geo:octaGeo,   mat:puMat(0xffb14e), halo:puHalo(0xffb14e) },
+    magnet:{ geo:magGeo,    mat:puMat(0xff6ec7), halo:puHalo(0xff6ec7) },
+  };
+  const PU_LABEL = { shield:'SHIELD UP', slow:'TIME WARP', phase:'GHOST', slim:'PRECISION', magnet:'MAGNET' };
+
+  // sparkle particles for orb pickups
+  const PCOUNT = 160;
+  const pPos = new Float32Array(PCOUNT*3);
+  const pVel = new Float32Array(PCOUNT*3);
+  const pLife = new Float32Array(PCOUNT);
+  for(let i=0;i<PCOUNT;i++){ pPos[i*3+2] = 999; }   // park offscreen (beyond far plane)
+  const pGeo = new THREE.BufferGeometry();
+  { const a = new THREE.BufferAttribute(pPos,3); a.setUsage(THREE.DynamicDrawUsage); pGeo.setAttribute('position', a); }
+  const pMat = new THREE.PointsMaterial({ color:0xffd54a, size:0.26, transparent:true, opacity:0.95, blending:THREE.AdditiveBlending, depthWrite:false, sizeAttenuation:true, fog:false });
+  const points = new THREE.Points(pGeo, pMat); points.frustumCulled = false; scene.add(points);
+  let pHead = 0;
+  function burst(x, y, z, n){
+    for(let i=0;i<n;i++){
+      const k = pHead; pHead = (pHead+1) % PCOUNT;
+      pPos[k*3] = x; pPos[k*3+1] = y; pPos[k*3+2] = z;
+      const a = Math.random()*TAU, sp = rand(2.5,6.5);
+      pVel[k*3] = Math.cos(a)*sp; pVel[k*3+1] = Math.sin(a)*sp; pVel[k*3+2] = rand(3,9);
+      pLife[k] = rand(0.35,0.6);
+    }
+  }
+  function updateParticles(dt){
+    for(let i=0;i<PCOUNT;i++){
+      if(pLife[i] > 0){
+        pLife[i] -= dt;
+        pPos[i*3]   += pVel[i*3]*dt;
+        pPos[i*3+1] += pVel[i*3+1]*dt;
+        pPos[i*3+2] += pVel[i*3+2]*dt;
+        pVel[i*3] *= 0.93; pVel[i*3+1] *= 0.93;
+        if(pLife[i] <= 0) pPos[i*3+2] = 999;
+      }
+    }
+    pGeo.attributes.position.needsUpdate = true;
+  }
+
+  // ---------- ship ----------
+  const ship = new THREE.Group();
+  ship.position.set(SHIP_R*Math.cos(SHIP_ANGLE), SHIP_R*Math.sin(SHIP_ANGLE), SHIP_Z);
+  {
+    const bodyGeo = new THREE.ConeGeometry(0.55, 1.6, 4);
+    bodyGeo.rotateX(-Math.PI/2);        // point tip down the tunnel (-Z)
+    const body = new THREE.Mesh(bodyGeo, new THREE.MeshBasicMaterial({ color:0x0b1430, fog:false }));
+    ship.add(body);
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(bodyGeo),
+      new THREE.LineBasicMaterial({ color:0x9ff6ff, fog:false }));
+    ship.add(edges);
+    // cockpit core
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.18),
+      new THREE.MeshBasicMaterial({ color:0xffffff, fog:false }));
+    core.position.z = -0.15; ship.add(core);
+    // engine glow (faces the camera, behind the ship)
+    const glowGeo = new THREE.CircleGeometry(0.42, 24);
+    const glow = new THREE.Mesh(glowGeo, new THREE.MeshBasicMaterial({ color:0x66eaff, transparent:true, opacity:0.9, blending:THREE.AdditiveBlending, depthWrite:false, fog:false }));
+    glow.position.z = 0.82; ship.userData.glow = glow; ship.add(glow);
+  }
+  scene.add(ship);
+
+  // shield bubble around the ship (shown while a shield is held)
+  const shieldBubble = new THREE.Mesh(
+    new THREE.SphereGeometry(1.15, 18, 14),
+    new THREE.MeshBasicMaterial({ color:0x7cf9ff, transparent:true, opacity:0.2, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide, fog:false })
+  );
+  shieldBubble.visible = false; ship.add(shieldBubble);
+
+  // ---------- game state ----------
+  const STATE = { MENU:'menu', PLAYING:'playing', PAUSED:'paused', OVER:'over' };
+  let state = STATE.MENU;
+  let distance = 0, gates = 0, speed = SPEED_MIN;
+  let worldRot = 0, rotVel = 0, inputDir = 0;
+  let spawnTimer = 0, zoneIdx = -1, currentAccent = ZONES[0].accent;
+  let shake = 0, camRoll = 0, shipBank = 0, t = 0;
+  let combo = 0, orbCount = 0, shieldActive = false, invuln = 0, fovKickV = 0;
+  const fx = { slow:0, phase:0, slim:0, magnet:0 };   // timed powerup seconds remaining
+  const isTouch = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window);
+  let gyroEnabled = false, wantGyro = false, gyroNeutral = null, gyroValue = 0, gyroSteer = 0;
+  const TILT_RANGE = 20, TILT_DEADZONE = 1.5;   // degrees for full deflection / jitter cutoff
+  const obstacles = [];
+  const seq = { type:null, left:0, center:0, step:0, amp:0, dir:1, half:0 };  // choreography director
+
+  const ROT_ACCEL = 34, ROT_MAX = 7.2, ROT_DAMP = 13;
+
+  let best = loadBest();
+  el.best.textContent = best;
+  try{ const g = localStorage.getItem('neondrift_gyro'); wantGyro = g === null ? isTouch : g === '1'; }catch(e){ wantGyro = isTouch; }
+
+  // ---------- barrier construction ----------
+  // Given gap intervals (center, half), return the complementary wall arcs {start,len}.
+  function buildBarrierArcs(gaps){
+    const ivs = gaps.map(g => ({ s: norm2(g.center - g.half), len: 2*g.half }));
+    ivs.sort((a,b)=> a.s - b.s);
+    const arcs = [];
+    const n = ivs.length;
+    for(let i=0;i<n;i++){
+      const cur = ivs[i], nxt = ivs[(i+1)%n];
+      const barStart = cur.s + cur.len;
+      const barEnd   = nxt.s + (i===n-1 ? TAU : 0);
+      const len = barEnd - barStart;
+      if(len > 0.04) arcs.push({ start:barStart, len });
+    }
+    return arcs;
+  }
+
+  function pickPattern(lvl, half){
+    const gaps = []; let drift = 0;
+    const r = Math.random();
+    const s = Math.random() < 0.5 ? -1 : 1;
+    const single = (h)=> gaps.push({ center:rand(0,TAU), half:h });
+    const dbl = (h)=>{ const c = rand(0,TAU); gaps.push({center:c, half:h}); gaps.push({center:c+Math.PI+rand(-0.6,0.6), half:h}); };
+    const tri = (h)=>{ const c = rand(0,TAU); for(let i=0;i<3;i++) gaps.push({center:c + i*TAU/3 + rand(-0.25,0.25), half:h}); };
+    if(lvl <= 0){
+      single(half);
+    } else if(lvl === 1){
+      if(r < 0.6) single(half); else dbl(half*0.92);
+    } else if(lvl === 2){
+      if(r < 0.4) single(half);
+      else if(r < 0.68) dbl(half*0.9);
+      else { single(half*0.96); drift = rand(0.5,0.95)*s; }
+    } else if(lvl === 3){
+      if(r < 0.28) single(half*0.96);
+      else if(r < 0.5) dbl(half*0.88);
+      else if(r < 0.72){ single(half*0.92); drift = rand(0.8,1.2)*s; }
+      else tri(half*0.82);
+    } else {
+      if(r < 0.2) single(half*0.9);
+      else if(r < 0.42) dbl(half*0.84);
+      else if(r < 0.6) tri(half*0.8);
+      else if(r < 0.85){ single(half*0.9); drift = rand(0.95,1.45)*s; }
+      else { dbl(half*0.82); drift = rand(0.6,1.05)*s; }
+    }
+    return { gaps, drift };
+  }
+
+  // choreography director: sometimes queue a themed run of obstacles
+  function chooseSequence(lvl, half){
+    const r = Math.random();
+    if(lvl >= 1 && r < 0.18){
+      seq.type='spiral'; seq.left = 5 + (Math.random()*4|0);
+      seq.step = rand(0.55,0.9) * (Math.random()<0.5?-1:1);
+      seq.center = rand(0,TAU); seq.half = half*0.95;
+    } else if(lvl >= 2 && r < 0.32){
+      seq.type='slalom'; seq.left = 6 + (Math.random()*4|0);
+      seq.center = rand(0,TAU); seq.amp = rand(1.1,1.7); seq.dir = 1; seq.half = half*0.95;
+    } else if(lvl >= 2 && r < 0.44){
+      seq.type='coinstream'; seq.left = 12 + (Math.random()*6|0);
+      seq.center = rand(0,TAU); seq.step = rand(0.12,0.26) * (Math.random()<0.5?-1:1); seq.half = 2.2;
+      banner('★ COIN SHOWER ★'); blip(700,0.1,'triangle',0.18); fovKick(5);
+    } else if(lvl >= 3 && r < 0.54){
+      seq.type='burst'; seq.left = 4 + (Math.random()*3|0); seq.half = half*0.8;
+    } else {
+      seq.left = 0;
+    }
+  }
+
+  function spawnObstacle(){
+    const dT   = clamp(distance/RAMP, 0, 1);
+    const half = lerp(1.12, 0.58, dT);
+    const lvl  = Math.min(4, Math.floor(distance/780));
+
+    let gaps, drift = 0, forceOrb = false;
+    if(seq.left > 0){
+      // continue a choreographed run
+      if(seq.type === 'spiral'){ seq.center = norm2(seq.center + seq.step); gaps = [{ center:seq.center, half:seq.half }]; }
+      else if(seq.type === 'slalom'){ seq.dir *= -1; gaps = [{ center: seq.center + seq.dir*seq.amp*0.5, half:seq.half }]; }
+      else if(seq.type === 'coinstream'){ seq.center = norm2(seq.center + seq.step); gaps = [{ center:seq.center, half:seq.half }]; forceOrb = true; }
+      else { gaps = [{ center: rand(0,TAU), half:seq.half }]; }   // burst
+      seq.left--;
+    } else {
+      chooseSequence(lvl, half);              // maybe queue the NEXT run
+      const p = pickPattern(lvl, half); gaps = p.gaps; drift = p.drift;
+    }
+
+    const arcs = buildBarrierArcs(gaps);
+    const group = new THREE.Group();
+    for(const a of arcs){
+      const seg = Math.max(6, Math.ceil(a.len/0.12));
+      group.add(new THREE.Mesh(new THREE.RingGeometry(R*0.5, R*0.99, seg, 1, a.start, a.len), barrierMat));
+      group.add(new THREE.Mesh(new THREE.RingGeometry(R*0.5, R*0.56, seg, 1, a.start, a.len), edgeMat)); // bright inner rim
+    }
+
+    const o = { group, gaps, drift, phase:0, z:SPAWN_Z, passed:false, orb:null };
+
+    // thread a collectible through a gap (guaranteed during coin showers); rarely a shield
+    if((forceOrb || Math.random() < 0.5) && gaps.length){
+      const g = gaps[Math.random()*gaps.length | 0];
+      const px = SHIP_R*Math.cos(g.center), py = SHIP_R*Math.sin(g.center);
+      let kind = 'coin';
+      if(!forceOrb && distance > 400 && Math.random() < 0.15){
+        const pool = ['shield','slow','phase','slim','magnet'];
+        kind = pool[Math.random()*pool.length | 0];
+        if(kind === 'shield' && shieldActive) kind = 'slow';   // don't hand out a redundant shield
+      }
+      const def = PUP[kind];
+      const mesh = new THREE.Mesh(def.geo, def.mat); mesh.position.set(px, py, 0); mesh.userData.shared = true;
+      const halo = new THREE.Mesh(orbHaloGeo, def.halo); halo.position.set(px, py, 0); halo.userData.shared = true;
+      group.add(halo); group.add(mesh);
+      o.orb = { mesh, halo, angle:g.center, taken:false, kind };
+    }
+
+    group.position.z = SPAWN_Z;
+    world.add(group);
+    obstacles.push(o);
+  }
+
+  function removeObstacle(o){
+    for(const c of o.group.children){ if(c.geometry && !c.userData.shared) c.geometry.dispose(); }
+    world.remove(o.group);
+  }
+
+  function collectOrb(o){
+    o.orb.taken = true;
+    o.orb.mesh.visible = false; o.orb.halo.visible = false;
+    const k = o.orb.kind;
+    if(k === 'shield'){ grantShield(); return; }
+    if(k !== 'coin'){ activateFx(k); return; }
+    orbCount++; combo++;
+    el.orbs.textContent = orbCount;
+    el.combo.textContent = combo > 1 ? ('COMBO x' + combo) : '';
+    blip(680 + Math.min(combo,10)*70, 0.09, 'triangle', 0.2);
+    burst(ship.position.x, ship.position.y, ship.position.z, 9);
+    fovKick(1.2);
+    tickFlash('+ORB' + (combo > 1 ? ('  x' + combo) : ''));
+    if(combo > 0 && combo % 5 === 0) banner('COMBO x' + combo);
+  }
+
+  function grantShield(){
+    shieldActive = true; shieldBubble.visible = true;
+    el.shieldHud.style.display = 'block';
+    banner('SHIELD UP'); blip(520,0.12,'sine',0.25); blip(820,0.14,'sine',0.2); fovKick(4);
+  }
+  function consumeShield(){
+    shieldActive = false; shieldBubble.visible = false;
+    el.shieldHud.style.display = 'none';
+    invuln = 1.1; shake = 0.7; flash('#39d0ff', 0.55); fovKick(9);
+    blip(300,0.25,'sawtooth',0.25);
+  }
+  function activateFx(kind){
+    if(kind === 'slow') fx.slow = 4.5;
+    else if(kind === 'phase') fx.phase = 3.6;
+    else if(kind === 'slim') fx.slim = 6;
+    else if(kind === 'magnet') fx.magnet = 6;
+    banner(PU_LABEL[kind]);
+    blip(560,0.12,'sine',0.22); blip(880,0.12,'sine',0.18);
+    burst(ship.position.x, ship.position.y, ship.position.z, 12);
+    fovKick(4);
+  }
+  function fovKick(a){ fovKickV = Math.min(fovKickV + a, 16); }
+  function updateFxHud(){
+    const p = [];
+    if(fx.slow  > 0) p.push('<span style="color:#b07cff">TIME WARP</span>');
+    if(fx.phase > 0) p.push('<span style="color:#8effb0">GHOST</span>');
+    if(fx.slim  > 0) p.push('<span style="color:#ffb14e">PRECISION</span>');
+    if(fx.magnet> 0) p.push('<span style="color:#ff6ec7">MAGNET</span>');
+    el.fxHud.innerHTML = p.join('&nbsp;&nbsp;·&nbsp;&nbsp;');
+  }
+  function clearObstacles(){ for(const o of obstacles) removeObstacle(o); obstacles.length = 0; }
+
+  // ---------- zones / colours ----------
+  function applyZone(idx){
+    const z = ZONES[((idx % ZONES.length)+ZONES.length)%ZONES.length];
+    currentAccent = z.accent;
+    barrierMat.color.setHex(z.accent);
+    gridMat.color.setHex(z.grid);
+    railMat.color.setHex(z.accent2);
+    ribMat.color.setHex(z.accent2);
+    scene.fog.color.setHex(z.fog);
+    scene.background.setHex(z.fog);
+    setAccentCss(z.accent);
+    return z;
+  }
+  function banner(text){
+    el.banner.textContent = text;
+    el.banner.classList.remove('show'); void el.banner.offsetWidth; el.banner.classList.add('show');
+  }
+  function tickFlash(text){
+    el.tick.textContent = text;
+    el.tick.classList.remove('show'); void el.tick.offsetWidth; el.tick.classList.add('show');
+  }
+
+  // ---------- audio (minimal, guarded) ----------
+  let actx = null, muted = false, master = null;
+  function audioInit(){
+    if(actx || muted) return;
+    try{
+      actx = new (window.AudioContext||window.webkitAudioContext)();
+      master = actx.createGain(); master.gain.value = 0.5; master.connect(actx.destination);
+    }catch(e){ actx = null; }
+  }
+  function blip(freq, dur=0.08, type='square', vol=0.25){
+    if(!actx || muted) return;
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(vol, actx.currentTime+0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime+dur);
+    o.connect(g); g.connect(master); o.start(); o.stop(actx.currentTime+dur+0.02);
+  }
+  function crashSound(){
+    if(!actx || muted) return;
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(320, actx.currentTime);
+    o.frequency.exponentialRampToValueAtTime(40, actx.currentTime+0.5);
+    g.gain.setValueAtTime(0.4, actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime+0.55);
+    o.connect(g); g.connect(master); o.start(); o.stop(actx.currentTime+0.6);
+  }
+
+  // ---------- events ----------
+  function onGate(margin){
+    gates++;
+    el.gates.textContent = gates;
+    if(margin < 0.13){ blip(1320, 0.09, 'square', 0.22); tickFlash('SLICK!'); shake = Math.min(shake, 0) + 0.12; fovKick(2.5); }
+    else { blip(880, 0.05, 'triangle', 0.14); }
+  }
+
+  function crash(){
+    if(state !== STATE.PLAYING) return;
+    state = STATE.OVER;
+    inputDir = 0;
+    crashSound();
+    shake = 0.9;
+    flash('#ff1830', 0.78);
+    const meters = Math.floor(distance);
+    let isBest = false;
+    if(meters > best){ best = meters; saveBest(best); el.best.textContent = best; isBest = true; }
+    el.finalDist.textContent = meters;
+    el.finalGates.textContent = gates;
+    el.finalOrbs.textContent = orbCount;
+    el.finalBest.textContent = best;
+    el.newBest.style.display = isBest ? 'block' : 'none';
+    show(el.overScreen);
+  }
+  function flash(color, a){
+    el.hitflash.style.background = color;
+    el.hitflash.style.transition = 'none'; el.hitflash.style.opacity = String(a);
+    requestAnimationFrame(()=>{ el.hitflash.style.transition = 'opacity .6s ease'; el.hitflash.style.opacity = '0'; });
+  }
+
+  function reset(){
+    clearObstacles();
+    distance = 0; gates = 0; speed = SPEED_MIN;
+    combo = 0; orbCount = 0; seq.left = 0;
+    shieldActive = false; invuln = 0; shieldBubble.visible = false; el.shieldHud.style.display = 'none';
+    fx.slow = fx.phase = fx.slim = fx.magnet = 0; fovKickV = 0; el.fxHud.innerHTML = ''; ship.visible = true;
+    gyroNeutral = null; gyroSteer = 0;   // recenter tilt to current hold each run
+    worldRot = 0; rotVel = 0; inputDir = 0; spawnTimer = 0.9;
+    world.rotation.z = 0; shake = 0; camRoll = 0; shipBank = 0;
+    zoneIdx = 0; applyZone(0); banner(ZONES[0].name);
+    el.gates.textContent = 0; el.orbs.textContent = 0; el.combo.textContent = '';
+    el.dist.innerHTML = '0<small>m</small>';
+    state = STATE.PLAYING;
+    hideAll();
+  }
+
+  // ---------- overlay helpers ----------
+  function hideAll(){ [el.startScreen, el.pauseScreen, el.overScreen].forEach(s=> s.classList.add('hidden')); }
+  function show(s){ hideAll(); s.classList.remove('hidden'); }
+
+  function startGame(){ audioInit(); if(actx && actx.state==='suspended') actx.resume(); if(isTouch && wantGyro && !gyroEnabled) enableGyro(); reset(); }
+  function togglePause(){
+    if(state === STATE.PLAYING){ state = STATE.PAUSED; inputDir = 0; show(el.pauseScreen); }
+    else if(state === STATE.PAUSED){ state = STATE.PLAYING; hideAll(); }
+  }
+
+  // ---------- input ----------
+  addEventListener('keydown', e=>{
+    if(e.repeat) return;
+    const k = e.key.toLowerCase();
+    if(k==='arrowleft'||k==='a'){ inputDir = -1; e.preventDefault(); }
+    else if(k==='arrowright'||k==='d'){ inputDir = 1; e.preventDefault(); }
+    else if(k===' '||k==='enter'){
+      e.preventDefault();
+      if(state===STATE.MENU || state===STATE.OVER) startGame();
+    }
+    else if(k==='p'||k==='escape'){ if(state===STATE.PLAYING||state===STATE.PAUSED) togglePause(); }
+    else if(k==='m'){ muted = !muted; el.mute.textContent = 'M · SOUND ' + (muted?'OFF':'ON'); if(!muted) audioInit(); }
+  });
+  addEventListener('keyup', e=>{
+    const k = e.key.toLowerCase();
+    if(((k==='arrowleft'||k==='a') && inputDir===-1) || ((k==='arrowright'||k==='d') && inputDir===1)) inputDir = 0;
+  });
+
+  // pointer / touch: hold left or right half
+  function pointerDir(x){ return x < innerWidth/2 ? -1 : 1; }   // left half = left (same convention as keys)
+  canvas.addEventListener('pointerdown', e=>{
+    if(state===STATE.PLAYING){ inputDir = pointerDir(e.clientX); }
+  });
+  canvas.addEventListener('pointermove', e=>{
+    if(state===STATE.PLAYING && e.pressure>0 && inputDir!==0){ inputDir = pointerDir(e.clientX); }
+  });
+  addEventListener('pointerup', ()=>{ if(state===STATE.PLAYING) inputDir = 0; });
+
+  $('playBtn').addEventListener('click', startGame);
+  $('retryBtn').addEventListener('click', startGame);
+  $('resumeBtn').addEventListener('click', togglePause);
+
+  document.addEventListener('visibilitychange', ()=>{ if(document.hidden && state===STATE.PLAYING) togglePause(); });
+
+  // ---------- gyro / tilt controls (mobile) ----------
+  function tiltValue(e){
+    // pick the axis that maps to left/right tilt given the current screen orientation
+    const a = (screen.orientation && screen.orientation.angle != null) ? screen.orientation.angle : (window.orientation || 0);
+    if(a === 90)  return -e.beta;
+    if(a === 270 || a === -90) return e.beta;
+    if(a === 180) return -e.gamma;
+    return e.gamma; // portrait (upright)
+  }
+  function onOrient(e){
+    if(e.gamma == null && e.beta == null) return;
+    const v = tiltValue(e);
+    if(v == null || isNaN(v)) return;
+    if(gyroNeutral === null) gyroNeutral = v;   // calibrate to however the phone is held
+    gyroValue = v - gyroNeutral;
+  }
+  function updateTiltBtn(){ if(el.tiltBtn) el.tiltBtn.textContent = 'TILT: ' + (gyroEnabled ? 'ON' : 'OFF'); }
+  async function enableGyro(){
+    if(!isTouch) return false;
+    try{
+      if(typeof DeviceOrientationEvent === 'undefined'){ banner('TILT UNAVAILABLE'); gyroEnabled = false; updateTiltBtn(); return false; }
+      if(typeof DeviceOrientationEvent.requestPermission === 'function'){   // iOS 13+
+        const r = await DeviceOrientationEvent.requestPermission();
+        if(r !== 'granted'){ banner('MOTION DENIED — USING TOUCH'); gyroEnabled = false; updateTiltBtn(); return false; }
+      }
+      window.removeEventListener('deviceorientation', onOrient, true);
+      window.addEventListener('deviceorientation', onOrient, true);
+      gyroEnabled = true; gyroNeutral = null; updateTiltBtn();
+      return true;
+    }catch(err){ gyroEnabled = false; updateTiltBtn(); return false; }
+  }
+  function disableGyro(){ window.removeEventListener('deviceorientation', onOrient, true); gyroEnabled = false; gyroNeutral = null; updateTiltBtn(); }
+  function setWantGyro(on){ wantGyro = on; try{ localStorage.setItem('neondrift_gyro', on ? '1' : '0'); }catch(e){} }
+
+  if(isTouch && el.tiltBtn){
+    el.tiltBtn.style.display = 'block';
+    updateTiltBtn();
+    el.tiltBtn.addEventListener('click', ()=>{
+      if(gyroEnabled){ setWantGyro(false); disableGyro(); }
+      else { setWantGyro(true); enableGyro(); }         // this tap is the gesture iOS needs
+    });
+  }
+
+  // ---------- resize ----------
+  addEventListener('resize', ()=>{
+    camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+    if(composer) composer.setSize(innerWidth, innerHeight);
+    if(bloom) bloom.setSize(innerWidth, innerHeight);
+  });
+
+  // ---------- main loop ----------
+  const clock = new THREE.Clock();
+  function tickLoop(){
+    requestAnimationFrame(tickLoop);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    t += dt;
+    if(state === STATE.PLAYING) update(dt);
+    else idle(dt);
+    render(dt);
+  }
+
+  function update(dt){
+    const dT = clamp(distance/RAMP, 0, 1);
+    speed = lerp(SPEED_MIN, SPEED_MAX, dT);
+    if(fx.slow > 0) speed *= 0.55;                 // Time Warp
+    distance += speed * dt;
+    if(invuln > 0) invuln = Math.max(0, invuln - dt);
+    for(const k in fx){ if(fx[k] > 0) fx[k] = Math.max(0, fx[k] - dt); }
+    updateFxHud();
+
+    // sector change
+    const idx = Math.floor(distance/520);
+    if(idx !== zoneIdx){ zoneIdx = idx; const z = applyZone(idx); banner(z.name); }
+
+    // spawn on a difficulty-scaled cadence
+    spawnTimer -= dt;
+    if(spawnTimer <= 0){
+      spawnObstacle();
+      spawnTimer += (seq.type === 'coinstream' && seq.left > 0) ? 0.32 : lerp(1.28, 0.72, dT);
+    }
+
+    // steering: keys/touch take priority; else gyro tilt (analog); else damp to rest
+    if(gyroEnabled && gyroNeutral !== null){
+      let d = gyroValue; const sgn = Math.sign(d);
+      d = Math.abs(d) < TILT_DEADZONE ? 0 : (Math.abs(d) - TILT_DEADZONE) * sgn;
+      gyroSteer = lerp(gyroSteer, clamp(d / (TILT_RANGE - TILT_DEADZONE), -1, 1), Math.min(1, 14*dt));
+    } else { gyroSteer = 0; }
+
+    if(inputDir !== 0){ rotVel += STEER_SIGN * inputDir * ROT_ACCEL * dt; rotVel = clamp(rotVel, -ROT_MAX, ROT_MAX); }
+    else if(gyroEnabled && gyroNeutral !== null){ rotVel = lerp(rotVel, STEER_SIGN * gyroSteer * ROT_MAX, Math.min(1, 12*dt)); }
+    else { rotVel -= rotVel * Math.min(1, ROT_DAMP*dt); if(Math.abs(rotVel)<0.001) rotVel = 0; }
+    worldRot += rotVel * dt;
+    world.rotation.z = worldRot;
+
+    // ship / camera feel
+    shipBank = lerp(shipBank, -rotVel*0.06, 0.2);
+    camRoll  = lerp(camRoll,   rotVel*0.02, 0.15);
+
+    // obstacles + collision (single crossing test at the ship plane)
+    const sl = norm(SHIP_ANGLE - worldRot);
+    const shipHalf = fx.slim > 0 ? 0.06 : SHIP_HALF;   // Precision shrinks the hitbox
+    const orbTol   = fx.magnet > 0 ? 0.95 : 0.33;      // Magnet widens orb collection
+    const ghost    = invuln > 0 || fx.phase > 0;       // shield break OR Ghost powerup
+    for(let i=obstacles.length-1; i>=0; i--){
+      const o = obstacles[i];
+      const prev = o.z;
+      o.z += speed * dt;
+      o.group.position.z = o.z;
+      if(o.drift){ o.phase += o.drift*dt; o.group.rotation.z = o.phase; }
+      if(o.orb && o.orb.mesh.visible){ o.orb.mesh.rotation.y += dt*3; o.orb.mesh.rotation.x += dt*2; }
+
+      if(!o.passed && prev < SHIP_Z && o.z >= SHIP_Z){
+        o.passed = true;
+        let safe = false, margin = 0;
+        for(const g of o.gaps){
+          const c = norm(g.center + o.phase);
+          const m = (g.half - shipHalf) - angDist(c, sl);
+          if(m > 0){ safe = true; margin = Math.max(margin, m); }
+        }
+        if(safe){ onGate(margin); }
+        else if(ghost){ /* phasing through (shield break or Ghost powerup) */ }
+        else if(shieldActive){ consumeShield(); }
+        else { crash(); return; }
+        if(o.orb && !o.orb.taken && angDist(norm(o.orb.angle + o.phase), sl) < orbTol) collectOrb(o);
+      }
+      if(o.z > REMOVE_Z){ removeObstacle(o); obstacles.splice(i,1); }
+    }
+
+    // hud
+    el.dist.innerHTML = Math.floor(distance) + '<small>m</small>';
+    el.speedFill.style.width = (8 + dT*92).toFixed(1) + '%';
+
+    // scroll the tunnel grid toward the camera to sell forward speed
+    gridTex.offset.y -= speed * dt * 0.02;
+    moveRibs(speed, dt);
+    updateRails(dT, speed, dt);
+  }
+
+  function idle(dt){
+    // gentle drift on menus so the scene stays alive
+    gridTex.offset.y -= 22 * dt * 0.02;
+    moveRibs(26, dt);
+    updateRails(0, 24, dt);
+    world.rotation.z += 0.05 * dt;
+    rotVel *= (1 - Math.min(1, 4*dt));
+    camRoll = lerp(camRoll, 0, 0.05);
+    shipBank = lerp(shipBank, 0, 0.05);
+  }
+
+  function render(dt){
+    // ship idle bob + bank + engine pulse
+    ship.rotation.z = shipBank;
+    ship.rotation.y = lerp(ship.rotation.y, -rotVel*0.03, 0.2);
+    ship.position.y = SHIP_R*Math.sin(SHIP_ANGLE) + Math.sin(t*3)*0.06;
+    if(ship.userData.glow){
+      const p = 0.75 + Math.sin(t*18)*0.15;
+      ship.userData.glow.scale.setScalar(1 + (speed-SPEED_MIN)/(SPEED_MAX-SPEED_MIN)*0.5);
+      ship.userData.glow.material.opacity = p;
+    }
+
+    // dynamic FOV: widens with speed & hard steering, punches on events, zooms in on Time Warp
+    const velN   = clamp((speed - SPEED_MIN)/(SPEED_MAX - SPEED_MIN), 0, 1);
+    const steerN = Math.min(Math.abs(rotVel)/ROT_MAX, 1);
+    fovKickV = lerp(fovKickV, 0, Math.min(1, 5*dt));
+    const targetFov = 72 + velN*12 + steerN*3 + (fx.slow > 0 ? -10 : 0) + fovKickV;
+    camera.fov = lerp(camera.fov, clamp(targetFov, 60, 96), 0.12);
+    camera.updateProjectionMatrix();
+
+    // camera shake decays
+    shake = Math.max(0, shake - dt*1.6);
+    const sx = (Math.random()-0.5)*shake*0.9;
+    const sy = (Math.random()-0.5)*shake*0.9;
+    camera.position.set(sx, sy, CAM_Z);
+    camera.lookAt(sx, -3.2 + sy, -30);
+    camera.rotateZ(camRoll);
+
+    updateParticles(dt);
+    const auraOn = shieldActive || fx.phase > 0;   // aura for shield (cyan) or Ghost (green)
+    shieldBubble.visible = auraOn;
+    if(auraOn){
+      shieldBubble.material.color.setHex(shieldActive ? 0x7cf9ff : 0x8effb0);
+      shieldBubble.scale.setScalar(1 + Math.sin(t*8)*0.05);
+      shieldBubble.material.opacity = 0.16 + Math.sin(t*8)*0.06;
+    }
+    ship.visible = !(invuln > 0 && (Math.floor(t*20) % 2 === 0));   // blink while briefly invulnerable
+
+    if(usePost && composer) composer.render();
+    else renderer.render(scene, camera);
+  }
+
+  // ---------- storage ----------
+  function loadBest(){ try{ return parseInt(localStorage.getItem('neondrift_best')||'0',10)||0; }catch(e){ return 0; } }
+  function saveBest(v){ try{ localStorage.setItem('neondrift_best', String(v)); }catch(e){} }
+
+  // ---------- error surface ----------
+  function showLoadError(e){
+    el.loadErr.style.display = 'flex';
+    if(el.loadErrMsg && e) el.loadErrMsg.textContent = (e && e.message) ? e.message : String(e);
+  }
+  addEventListener('error', ev=>{ if(ev && ev.message && /import|module|three/i.test(ev.message)) showLoadError(ev.message); });
+
+  // ---------- go ----------
+  applyZone(0);
+  tickLoop();
+  </script>
+</body>
+</html>
