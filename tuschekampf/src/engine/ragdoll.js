@@ -152,6 +152,8 @@ export function createRagdoll(R, world, { figure = 'male', props = FIGURES[figur
   }
   /** Rolled up, one round shell carries the doll so it can really roll. Use with TARGETS.tuck and tone 26. */
   function roll(on) { if (on === rolled) return; rolled = on; shell.setEnabled(on); for (const s of skins) s.c.setCollisionGroups(on ? s.off : s.on); }
+  /** Free arms pass through every body, so a fist can never hook behind a shoulder. Give them back (false) for falls. */
+  let loose = false; function freeArms(on) { if (on === loose) return; loose = on; PART_NAMES.forEach((n, i) => { if (/^(arm|fore|hand)/.test(n)) skins[i].c.setCollisionGroups(on ? groups(ENDS, GROUND) : skins[i].on); }); }
   /** Same change of velocity for the whole doll (jump, launch, blast). */
   const push = (x, y, z) => each(b => { const v = b.linvel(); b.setLinvel({ x: v.x + x, y: v.y + y, z: v.z + z }, true); });
   /** Constant acceleration for this step (wind, steering, lift). */
@@ -182,5 +184,5 @@ export function createRagdoll(R, world, { figure = 'male', props = FIGURES[figur
   function touches(n, other, reach = 0.2) { const t = tip(n), centre = { head: 0.07, chest: 0.24, pelvis: 0 }; for (const part in centre) { const b = other.bodies[part], o = b.translation(), c = new V(0, centre[part], 0).applyQuaternion(rot(b, q1)).add(w1.set(o.x, o.y, o.z)); if (c.distanceTo(t.p) < reach) return { part, ...t, speed: t.v.length() }; } return null; }
   /** How far each joint is outside its human range right now, in degrees (for tests). */
   const overbend = () => Object.fromEntries(joints.filter(j => j.kind === 'ball').map(j => [j.n, allowed(j.n, q1.copy(rot(bodies[j.par], q1)).invert().multiply(rot(bodies[j.n], q2)), lim) / D]));
-  return { bodies, props, muscles, reflex, tumble, drag, rise, walk, tip, touches, carry, roll, push, accelerate, after, skeleton, each, overbend, get shock() { return st.shock; }, get rolled() { return rolled; }, get pos() { return bodies.pelvis.translation(); } };
+  return { bodies, props, muscles, reflex, tumble, drag, rise, walk, tip, touches, carry, roll, freeArms, push, accelerate, after, skeleton, each, overbend, get shock() { return st.shock; }, get rolled() { return rolled; }, get pos() { return bodies.pelvis.translation(); } };
 }

@@ -44,10 +44,10 @@ function mulberry(a) { return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imu
 function boxer(R, world, { figure, face }) {
   const home = -face * GAP, doll = createRagdoll(R, world, { figure, at: { x: 0, y: 0, z: 0 } }), b = doll.bodies, yaw = face > 0 ? 0 : Math.PI;
   const at = n => { const p = b[n].translation(); return new V(p.x, p.y, p.z); }, arm = {};
-  for (const s of ['L', 'R']) arm[s] = { root: at('arm' + s).sub(at('chest')), up: at('arm' + s).distanceTo(at('fore' + s)), low: at('fore' + s).distanceTo(at('hand' + s)) + 0.07 };
+  for (const s of ['L', 'R']) arm[s] = { root: at('arm' + s).sub(at('chest')), toFore: at('fore' + s).sub(at('arm' + s)), toHand: at('hand' + s).sub(at('fore' + s)), up: at('arm' + s).distanceTo(at('fore' + s)), low: at('fore' + s).distanceTo(at('hand' + s)) + 0.07 };
   const spin = new Q().setFromAxisAngle(new V(0, 1, 0), yaw); doll.each(o => { const p = o.translation(), v = new V(p.x, p.y, p.z).applyQuaternion(spin); o.setTranslation({ x: v.x, y: v.y, z: v.z + home }, true); o.setRotation({ x: spin.x, y: spin.y, z: spin.z, w: spin.w }, true); });
   const neutral = () => ({ turn: 0, bend: 12, tilt: 0, side: 0, fwd: 0, crouch: 0.1, look: 0, hand: { L: [0.3, 0.13, 1.4], R: [0.27, 0.13, 1.4] }, elbow: { L: 0, R: 0 } });
-  const cur = neutral(), goal = {}, q = new Q(), inv = new Q(), e1 = new Q(), sh = new V(), d = new V(), pole = new V(), u = new V(), fz = new V(), x = new V(), y = new V(), M = new Matrix4();
+  let clear = 1; const cur = neutral(), goal = {}, q = new Q(), inv = new Q(), e1 = new Q(), e2 = new Q(), w1 = new V(), sh = new V(), d = new V(), pole = new V(), u = new V(), fz = new V(), x = new V(), y = new V(), M = new Matrix4();
   const me = { doll, face, home, yaw, cur, neutral, daze: 0, down: 0, up: 1, beat: 0,
     /** ease every value of the shown stance towards p */
     towards(p, rate) { const k = 1 - Math.exp(-STEP * rate); for (const n of ['turn', 'bend', 'tilt', 'side', 'fwd', 'crouch', 'look']) cur[n] += (p[n] - cur[n]) * k; for (const s of ['L', 'R']) { cur.elbow[s] += (p.elbow[s] - cur.elbow[s]) * k; const r = p.fast === s ? 1 : k; cur.quick = p.fast; for (let i = 0; i < 3; i++) cur.hand[s][i] += (p.hand[s][i] - cur.hand[s][i]) * r; } },
@@ -55,6 +55,7 @@ function boxer(R, world, { figure, face }) {
     local(s, w) { const p = doll.pos; return [(w.z - p.z) * face, (w.x - p.x) * face * signOf(s), w.y]; },
     head() { return at('head').add(d.set(0, 0.06, 0).applyQuaternion(quat('head', q))); }, belly() { return at('pelvis').add(d.set(0, 0.2, 0)); },
     drive() {
+      doll.freeArms(me.down <= 0 && me.up >= 1);
       if (me.down > 0) { me.down -= STEP; me.up = 0; doll.drag(); doll.reflex({ height, awake: me.out ? 0 : 0.5 }); return; }
       const p = doll.pos;
       if (me.up < 1) { me.up = Math.min(1, me.up + STEP / 1.3); const r = doll.rise(me.up); doll.muscles(r.goal, 8 + 14 * me.up); doll.carry({ floor: 0, vx: -p.x * 1.6, vz: (home - p.z) * 1.6, yaw, hold: r.hold, crouch: r.crouch }); return; }
@@ -63,9 +64,10 @@ function boxer(R, world, { figure, face }) {
       // orthodox stance: left foot in front, knees fold with the crouch
       set('thighL', [20 + 92 * c, 9 + 6 * c, 0]); set('shinL', [12 + 108 * c]); set('footL', [-6 - 14 * c, 0, 0]); set('thighR', [-10 + 100 * c, 10 + 6 * c, -8]); set('shinR', [16 + 104 * c]); set('footR', [14 - 14 * c, 0, 0]);
       set('handL', [6, 0, 0]); set('handR', [6, 0, 0]);
-      quat('chest', q); inv.copy(q).invert(); const cp = at('chest');
+      quat('chest', q); inv.copy(q).invert(); const cp = at('chest'), mid = new V(0, arm.L.root.y, 0).applyQuaternion(q).add(cp);
       for (const s of ['L', 'R']) {
-        const a = arm[s], h = cur.hand[s], sg = signOf(s); sh.copy(a.root).applyQuaternion(q).add(cp); d.set(p.x + h[1] * sg * face, h[2], p.z + h[0] * face).sub(sh); const reach = a.up + a.low; let l = clamp(d.length(), 0.16, reach * 0.995); d.normalize();
+        const a = arm[s], h = cur.hand[s], sg = signOf(s); sh.copy(a.root).applyQuaternion(q).add(cp); // fists stay in front of the shoulders when the trunk folds or sways; a striking fist keeps its mark
+        const ahead = (mid.z - p.z) * face, sway = cur.quick === s ? 0 : (mid.x - p.x) * 0.8; d.set(p.x + sway + h[1] * sg * face, h[2], p.z + Math.max(h[0], ahead + clamp(h[0] - 0.08, 0, 0.18)) * face).sub(sh); const reach = a.up + a.low; let l = clamp(d.length(), 0.16, reach * 0.995); d.normalize();
         const e = cur.elbow[s]; pole.set((0.35 + 0.75 * e) * sg * face, -1 + 1.15 * e, -0.25 * face).addScaledVector(d, -pole.dot(d)).normalize();
         const cs = clamp((a.up * a.up + l * l - a.low * a.low) / (2 * a.up * l), -1, 1); u.copy(d).multiplyScalar(cs).addScaledVector(pole, Math.sqrt(1 - cs * cs)).normalize();
         fz.copy(d).multiplyScalar(l).addScaledVector(u, -a.up).normalize(); const bend = Math.acos(clamp(fz.dot(u), -1, 1)); y.copy(u).negate(); fz.addScaledVector(u, -fz.dot(u)); if (fz.lengthSq() < 1e-5) fz.set(0, 0, face); fz.normalize(); x.crossVectors(y, fz);
@@ -73,9 +75,9 @@ function boxer(R, world, { figure, face }) {
       }
       me.daze = Math.max(0, me.daze - STEP); doll.muscles(goal, me.daze > 0 ? 13 : 36);
       // muscles alone are too soft for a punch: while clear-headed, trunk and arms are turned straight at the wanted stance
-      if (me.daze <= 0) {
+      if (me.daze > 0) { clear = 0; for (const s of ['L', 'R']) lead(s, q, cp, 0.07); } else {
         const w = new Q().setFromAxisAngle(d.set(0, 1, 0), yaw).multiply(goal.chest); servo('chest', w, 0.05, 0.3);
-        for (const s of ['L', 'R']) { const k = w.copy(q).multiply(goal['arm' + s]); servo('arm' + s, k, cur.quick === s ? 0.014 : 0.022, 0.7); servo('fore' + s, k.multiply(goal['fore' + s]), cur.quick === s ? 0.014 : 0.022, 0.7); servo('hand' + s, k, cur.quick === s ? 0.014 : 0.022, 0.7); }
+        clear = Math.min(1, clear + STEP / 0.12); for (const s of ['L', 'R']) lead(s, w.copy(q), cp, (cur.quick === s ? 0.6 : 0.4) * (0.3 + 0.7 * clear));
       }
       const tx = cur.side * face, tz = home + cur.fwd * face; const v = b.pelvis.linvel(); doll.carry({ floor: 0, vx: (tx - p.x) * 22 - v.x * 2.1, vz: (tz - p.z) * 22 - v.z * 2.1, yaw, crouch: c });
     },
@@ -83,6 +85,11 @@ function boxer(R, world, { figure, face }) {
     jolt(part, vx, vy, vz) { const o = b[part], v = o.linvel(); o.setLinvel({ x: v.x + vx, y: v.y + vy, z: v.z + vz }, true); },
     drop(vx, vy, vz, long) { me.down = long; me.up = 0; doll.push(vx, vy, vz); me.jolt('head', vx * 0.8, vy, vz * 0.8); me.jolt('footL', -vx * 0.6, 1.5, -vz * 1.1); me.jolt('footR', -vx * 0.6, 1.2, -vz * 1.1); },
   };
+  /** Puts one arm joint by joint towards its solved stance. Placed, not pushed: it cannot catch on a joint limit or behind the shoulder. */
+  function lead(s, chest, cp, k) {
+    const c = b.chest.linvel(), a = arm[s]; w1.copy(a.root).applyQuaternion(chest).add(cp); e2.copy(chest);
+    for (const n of ['arm', 'fore', 'hand']) { if (n !== 'hand') e2.multiply(goal[n + s]); const o = b[n + s]; quat(n + s, e1).slerp(e2, k); o.setTranslation({ x: w1.x, y: w1.y, z: w1.z }, true); o.setRotation({ x: e1.x, y: e1.y, z: e1.z, w: e1.w }, true); o.setLinvel(c, true); o.setAngvel({ x: 0, y: 0, z: 0 }, true); if (n !== 'hand') w1.add(d.copy(n === 'arm' ? a.toFore : a.toHand).applyQuaternion(e1)); }
+  }
   function servo(n, to, time, grip) { quat(n, e1).invert().premultiply(to); if (e1.w < 0) e1.set(-e1.x, -e1.y, -e1.z, -e1.w); const l = Math.hypot(e1.x, e1.y, e1.z), a = l > 1e-6 ? Math.min(30, 2 * Math.atan2(l, e1.w) / time) / l : 0, v = b[n].angvel(); b[n].setAngvel({ x: v.x + (e1.x * a - v.x) * grip, y: v.y + (e1.y * a - v.y) * grip, z: v.z + (e1.z * a - v.z) * grip }, true); }
   function quat(n, out) { const r = b[n].rotation(); return out.set(r.x, r.y, r.z, r.w); }
   return me;
