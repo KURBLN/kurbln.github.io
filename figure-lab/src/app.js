@@ -272,11 +272,14 @@ function farUi() { const d = camera.position.distanceTo(orbit.target); $('far').
 function setLens(mm) { leavePhoto(); view.lens = clamp(mm, ...MM); relens(); persist(); }
 $('lens').oninput = e => setLens(toMm(+e.target.value));
 $('lenses').append(...[12, 18, 24, 35, 50, 85].map(m => { const b = el('button', { textContent: m, title: m + ' mm', onclick: () => setLens(m) }); b.dataset.v = m; return b; }));
-$('far').oninput = e => { leavePhoto(); standAt(FAR[0] * (FAR[1] / FAR[0]) ** (e.target.value / 100)); $('o-far').textContent = (camera.position.distanceTo(orbit.target) * HEAD).toFixed(1) + ' m'; persist(); };
-function standAt(d) { camera.position.copy(orbit.target).add(camera.position.clone().sub(orbit.target).setLength(d)); orbit.update(); dirty = true; }
+$('far').oninput = e => { leavePhoto(); held = null; standAt(FAR[0] * (FAR[1] / FAR[0]) ** (e.target.value / 100)); $('o-far').textContent = (camera.position.distanceTo(orbit.target) * HEAD).toFixed(1) + ' m'; persist(); };
+/** Step nearer or further along the line of sight; angle and target stay as they are. */
+function standAt(d) { const away = camera.position.clone().sub(orbit.target).setLength(clamp(d, orbit.minDistance, orbit.maxDistance)); camera.position.copy(orbit.target).add(away); orbit.update(); dirty = true; }
+let held = null; // the size the figure should keep when a wide lens could not step near enough, so going back finds the old place
+orbit.addEventListener('start', () => { held = null; });
 $('keep').checked = view.keep; $('keep').onchange = e => { view.keep = e.target.checked; persist(); };
 /** Change the lens. Keeping the figure's size means stepping nearer as the lens widens, which is what deepens the drawing. */
-function relens() { const was = Math.tan(camera.fov * D / 2); camera.fov = lensFov(); if (view.keep) standAt(camera.position.distanceTo(orbit.target) * was / Math.tan(camera.fov * D / 2)); camera.updateProjectionMatrix(); dirty = true; lensUi(); }
+function relens() { const was = Math.tan(camera.fov * D / 2); camera.fov = lensFov(); if (view.keep) { const size = held ?? camera.position.distanceTo(orbit.target) * was, d = size / Math.tan(camera.fov * D / 2); standAt(d); held = d < orbit.minDistance || d > orbit.maxDistance ? size : null; } else held = null; camera.updateProjectionMatrix(); dirty = true; lensUi(); }
 const markBow = choice('bows', [['round', 'Round'], ['wide', 'Sideways'], ['tall', 'Upright']], view.bow, v => { view.bow = v; leavePhoto(); if (!view.curve) { view.curve = 70; $('curve').value = 70; $('o-curve').textContent = '70%'; } relens(); eyeUi(); persist(); });
 // the eye point: drag it, or nudge it with the arrow keys
 const spot = $('eye'); function eyeUi() { spot.hidden = inPhoto || !!drill || !(view.curve > 0 || view.ex || view.ey) || $('t-view').hidden; spot.style.left = (view.ex + 1) * 50 + '%'; spot.style.top = (1 - view.ey) * 50 + '%'; }
@@ -284,9 +287,11 @@ function setEye(x, y) { view.ex = Math.abs(x) < 0.03 ? 0 : clamp(x, -0.8, 0.8); 
 spot.onpointerdown = e => { spot.setPointerCapture(e.pointerId); spot.dataset.on = 1; }; spot.onpointerup = spot.onpointercancel = () => { delete spot.dataset.on; };
 spot.onpointermove = e => { if (!spot.dataset.on) return; const b = stage.getBoundingClientRect(); setEye((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2); };
 spot.ondblclick = () => setEye(0, 0); spot.onkeydown = e => { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (d) { e.preventDefault(); setEye(view.ex + d[0] * 0.05, view.ey + d[1] * 0.05); } };
+/** Back to a straight 50 mm view from where you stand. */
+function plainLens() { leavePhoto(); Object.assign(view, { lens: 50, curve: 0, bow: 'round', ex: 0, ey: 0 }); $('curve').value = 0; $('o-curve').textContent = '0%'; markBow('round'); relens(); eyeUi(); shortening(); persist(); }
 /** Set lens and curve together, then stand close. */
-function wide(mm, curve, az, el_, near, bow = 'round', ex = 0, ey = 0) { Object.assign(view, { lens: mm, curve, bow, ex, ey }); $('curve').value = curve; $('o-curve').textContent = curve + '%'; markBow(bow); frame(az, el_); eyeUi(); lensUi(); if (near) { const o = camera.position.clone().sub(orbit.target).multiplyScalar(near); camera.position.copy(orbit.target).add(o); orbit.update(); } shortening(); persist(); }
-$('wides').append(...[['Fisheye above', 12, 90, 30, 50, 0.7], ['Fisheye below', 12, 90, 28, -32, 0.72], ['Fisheye close', 10, 100, 20, 6, 0.74], ['Towering', 12, 85, 24, -22, 0.8, 'tall', 0, -0.55], ['Panorama', 14, 90, 30, 10, 0.85, 'wide', 0, 0], ['Normal lens', 50, 0, 28, 6, 1]].map(([t, ...a]) => el('button', { textContent: tr(t), onclick: () => { wide(...a); lensUi(); } })));
+function wide(mm, curve, az, el_, near, bow = 'round', ex = 0, ey = 0) { held = null; Object.assign(view, { lens: mm, curve, bow, ex, ey }); $('curve').value = curve; $('o-curve').textContent = curve + '%'; markBow(bow); frame(az, el_); eyeUi(); lensUi(); if (near) { const o = camera.position.clone().sub(orbit.target).multiplyScalar(near); camera.position.copy(orbit.target).add(o); orbit.update(); } shortening(); persist(); }
+$('wides').append(...[['Fisheye above', 12, 90, 30, 50, 0.7], ['Fisheye below', 12, 90, 28, -32, 0.72], ['Fisheye close', 10, 100, 20, 6, 0.74], ['Towering', 12, 85, 24, -22, 0.8, 'tall', 0, -0.55], ['Panorama', 14, 90, 30, 10, 0.85, 'wide', 0, 0], ['Normal lens']].map(([t, ...a]) => el('button', { textContent: tr(t), onclick: () => { if (a.length) wide(...a); else plainLens(); lensUi(); } })));
 lensUi();
 for (const k of ['axes', 'ghost', 'plumb', 'grid', 'room', 'cast', 'handles', 'notes']) { $(k).checked = view[k]; $(k).onchange = e => { view[k] = e.target.checked; looks(); readings(); persist(); }; }
 $('undo').onclick = () => { travel(past, future); propSliders(); }; $('redo').onclick = () => { travel(future, past); propSliders(); };
