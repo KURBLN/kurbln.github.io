@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Tuschekampf</title>
+<meta name="claude:search" content="A boxing game drawn in brush and ink. A jointed wooden doll seen from behind in third person fights four opponents. There are no attack buttons: you draw strokes, C curves for hooks, S curves for combos, a circle for the big blow, downward curves for blocks. Every small movement of the opponent gives away the next punch. Fighting game, swipe gesture game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#e9dfcc">
+<link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./vendor/fonts/fonts.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+<style>
+:root{--paper:#e9dfcc;--snow:#f8f3e8;--ink:#1d1916;--soft:#5b5047;--red:#b92c1a}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 'Hanken Grotesk',system-ui,sans-serif;overflow:hidden;color-scheme:light;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+#stage{position:fixed;inset:0;touch-action:none;cursor:crosshair}#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#hit{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 90px 30px #1d1916}#hit.on{animation:hit .5s ease-out}@keyframes hit{from{opacity:.75}to{opacity:0}}
+#hud{position:fixed;inset:0;pointer-events:none;padding:12px 16px}body:not([data-mode=fight]):not([data-mode=paused]) #hud{visibility:hidden}
+#bars{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:12px;align-items:start;max-width:960px;margin:auto}
+.who{font:24px/1 'Caveat Brush',cursive;display:flex;justify-content:space-between;gap:8px;margin-bottom:5px}.foe{direction:rtl}.foe .who{direction:ltr;flex-direction:row-reverse}#downs{color:var(--red);font:20px/22px sans-serif;letter-spacing:3px}
+.bar{height:14px;border:2px solid var(--ink);border-radius:3px 9px 4px 8px;background:var(--snow);overflow:hidden}.bar i{display:block;height:100%;background:var(--ink);transition:width .18s}#foehp{background:var(--red)}
+.thin{height:8px;margin-top:5px;width:62%;border-width:1.5px}.thin i{background:#8d7a62}
+#pause{pointer-events:auto;width:44px;height:44px;border:0;background:none;cursor:pointer;padding:12px 13px;display:flex;justify-content:space-between}#pause::before,#pause::after{content:'';width:6px;height:20px;background:var(--ink);border-radius:2px 3px}
+#note{position:absolute;left:50%;top:88px;transform:translateX(-50%);width:max-content;max-width:min(520px,calc(100% - 32px));padding:6px 14px;background:#f8f3e8ee;border-radius:4px 12px 5px 10px;text-align:center;font-weight:600;opacity:0;transition:opacity .15s;margin:0}#note.on{opacity:1}#note.red{background:var(--red);color:#fff;font:28px/1.1 'Caveat Brush',cursive}
+#ki{position:absolute;left:16px;bottom:16px;width:64px;height:64px}#ki svg{width:100%;transform:rotate(-100deg);overflow:visible}#ki circle{fill:none;stroke-width:3}#ki .bg{stroke:#1d191626}#ring{stroke:var(--ink);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100}#ki.full #ring{stroke:var(--red);stroke-width:4.5}
+#rise{position:absolute;left:50%;bottom:22%;transform:translateX(-50%);width:min(300px,70%)}#risebar{background:var(--red)}
+.sheet{position:fixed;inset:0;overflow:auto;user-select:text}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.big{font:30px/1 'Caveat Brush',cursive;min-height:56px;padding:10px 28px 12px;border:0;background:var(--ink);color:var(--snow);border-radius:5px 16px 6px 13px}.big:hover{background:var(--red)}
+.plain{min-height:44px;padding:8px 16px;border:2px solid var(--ink);background:var(--snow);border-radius:4px 12px 5px 10px;font-weight:600}.plain:hover{background:#fff}
+#menu{pointer-events:none}#menu>*{pointer-events:auto}
+#front{min-height:calc(100% - 54px);width:min(440px,100%);padding:22px 28px;display:flex;flex-direction:column;justify-content:center}
+h1{margin:0;font:clamp(58px,9vw,84px)/.95 'Caveat Brush',cursive}#front>p{margin:4px 0 18px;font-size:18px}
+#foes{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:6px}#foes button{width:100%;min-height:52px;padding:7px 14px;text-align:left;border:2px solid transparent;background:#f8f3e8e6;border-radius:4px 12px 5px 10px}#foes b{display:block;font:23px/1.1 'Caveat Brush',cursive}#foes span{display:block;font-size:14px;line-height:1.3;color:var(--soft)}#foes button[aria-pressed=true]{border-color:var(--ink);background:var(--snow)}#foes button:disabled{color:#6b6056;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}label{display:flex;gap:10px;align-items:center;min-height:44px;margin-top:8px}label input{width:20px;height:20px;accent-color:var(--ink);flex:none}
+#rules{background:var(--snow);padding:34px 28px 60px;border-top:3px solid var(--ink)}#rules>div{max-width:1120px;margin:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:30px 44px}h2{margin:0 0 6px;font:30px/1.1 'Caveat Brush',cursive}#rules p{margin:0}#rules ul{list-style:none;margin:12px 0 0;padding:0}#rules li{display:flex;gap:8px;align-items:center;padding:7px 0}#rules li p{flex:1}
+svg path{fill:none;stroke:var(--ink);stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}svg polygon,li svg circle{fill:var(--red)}li svg{width:46px;height:46px;flex:none}
+.mid{display:grid;place-items:center;padding:20px;background:#e9dfcca6}.card{background:var(--snow);padding:26px 30px;border-radius:6px 22px 8px 18px;border:3px solid var(--ink);width:min(420px,100%);text-align:center}.card h2{font-size:52px}.card .row{justify-content:center;margin-top:16px}#stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}#stats dd{margin:0;font:32px/1 'Caveat Brush',cursive}#stats dt{font-size:14px;color:var(--soft)}#extra{margin:0;min-height:1.4em}
+#wait{position:fixed;left:50%;bottom:8%;transform:translateX(-50%);margin:0;font:24px 'Caveat Brush',cursive}
+@media(max-width:700px){#front{padding:18px 16px;justify-content:flex-end}#front>p{margin-bottom:10px}h1{font-size:56px;position:absolute;top:14px}#front>p[data-t=sub]{position:absolute;top:70px}#rules{padding:26px 16px 50px}#bars{gap:6px}.who{font-size:20px}#foes button{min-height:46px;padding:5px 12px}#foes span{font-size:13px}#ki{width:52px;height:52px}}
+@media(max-height:560px){#front{justify-content:flex-start}h1{font-size:44px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<link rel="manifest" href="./manifest.webmanifest" data-pwa-static>
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tuschekampf">
+<script src="./sw-register.js" defer></script>
+</head>
+<body data-mode="menu">
+<div id="stage"><canvas id="hall"></canvas><canvas id="scene"></canvas><canvas id="fx"></canvas><canvas id="ink"></canvas></div><div id="hit"></div>
+<div id="hud"><div id="bars"><div><div class="who"><span data-t="you"></span></div><div class="bar"><i id="hp"></i></div><div class="bar thin"><i id="breath"></i></div></div><button id="pause"></button><div class="foe"><div class="who"><span id="foename"></span><span id="downs"></span></div><div class="bar"><i id="foehp"></i></div></div></div>
+<p id="note" role="status"></p><div id="rise" class="bar" hidden><i id="risebar"></i></div><div id="ki"><svg viewBox="0 0 38 38"><circle class="bg" cx="19" cy="19" r="15.9"/><circle id="ring" cx="19" cy="19" r="15.9" pathLength="100"/></svg></div></div>
+<main id="menu" class="sheet"><section id="front"><h1>Tuschekampf</h1><p data-t="sub"></p><ul id="foes"></ul><div class="row"><button id="go" class="big" data-t="fight"></button><button id="train" class="plain" data-t="train"></button><button id="mute" class="plain"></button></div><label><input type="checkbox" id="coach"><span data-t="coach"></span></label></section>
+<section id="rules"><div><div><h2 data-t="up"></h2><p data-t="upText"></p><ul id="attack"></ul></div><div><h2 data-t="down"></h2><p data-t="downText"></p><ul id="defend"></ul></div><div><h2 data-t="signs"></h2><p data-t="guards"></p><ul id="signs"></ul></div></div></section></main>
+<div id="paused" class="sheet mid" hidden><div class="card"><h2 data-t="pause"></h2><div class="row"><button id="resume" class="big" data-t="resume"></button><button class="plain tomenu" data-t="menu"></button></div></div></div>
+<div id="end" class="sheet mid" hidden><div class="card"><h2 id="verdict"></h2><p id="extra"></p><dl id="stats"></dl><div class="row"><button id="next" class="big" data-t="nextFoe"></button><button id="again" class="big" data-t="again"></button><button class="plain tomenu" data-t="menu"></button></div></div></div>
+<p id="wait" data-t="loading"></p>
+<script type="module" src="src/main.js"></script></body>
+</html>
