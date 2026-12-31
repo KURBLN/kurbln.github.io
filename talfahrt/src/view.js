@@ -86,7 +86,7 @@ export function createView(canvas) {
   }
   function drawDoll(power, ahead) {
     if (sim.state.phase === 'ready') { const P0 = clonePose(stand), k = power * power * (3 - 2 * power); P0.root.lerpVectors(stand.root, squat.root, k); for (const n of NAMES) P0.q[n].copy(stand.q[n]).slerp(squat.q[n], k); const W = fk(P0, sim.props), o = W.pelvis.p.clone(); for (const n in W) W[n].p.sub(o); body = { W, x: 0, y: sim.mountain.height(0, -0.9) + o.y * S, z: -0.9 + o.z * S, vx: 0, vy: 0, vz: 0 }; } else body = sim.skeleton(ahead);
-    fig.pose(body.W, stand, sim.props); fig.root.position.set(body.x, body.y, body.z); return body;
+    fig.pose(body.W, body.hands || stand, sim.props); fig.root.position.set(body.x, body.y, body.z); return body;
   }
   function drawScarf(dt) {
     const { neck } = body.W, at = P.copy(neck.p).add(K.set(0, 0.12, -0.12).applyQuaternion(neck.q)).multiplyScalar(S).add(fig.root.position); collar.position.copy(neck.p).add(K.set(0, 0.1, 0).applyQuaternion(neck.q)).multiplyScalar(S).add(fig.root.position); collar.quaternion.copy(neck.q); collar.scale.setScalar(S);
