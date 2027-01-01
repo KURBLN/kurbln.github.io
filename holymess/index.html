@@ -11,9 +11,7 @@
 <script src="./sw-register.js" defer></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Heilige Sauerei</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=UnifrakturCook:wght@700&family=Alegreya+SC:wght@500;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link href="./vendor/fonts/fonts.css" rel="stylesheet">
 <style>
 :root{
   color-scheme: dark;
@@ -318,7 +316,7 @@ body.in-cine .hud .top,body.in-cine .chips,body.in-cine .hint,body.in-cine #boss
   <div class="panel"><h2 id="setTitle">Einstellungen</h2><div class="setrows" id="setRows"></div><button class="btn" id="setBack" type="button">Zurück</button></div>
 </div>
 
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -327,7 +325,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import * as CANNON from 'https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js';
+import * as CANNON from './vendor/cannon-es/cannon-es.js';
 
 const G = 20, STEP = 1/60;
 /* ---------- gothic shading, patched into every lit material ----------
@@ -363,8 +361,9 @@ let LANG = 'en';
 try { LANG = localStorage.getItem('heilige-sauerei-lang') === 'de' ? 'de' : 'en'; } catch(e){}
 const tx = (de, en) => LANG === 'en' ? en : de;
 const SET_KEY = 'heilige-sauerei-settings';
-const SET = {quality:'auto', fps:false, gore:'red', chips:true, hints:true, latin:true, popups:true, notes:true, minimap:true, shake:true, fx:'full'};
+const SET = {quality:'auto', fps:false, gore:'red', chips:true, hints:true, latin:true, popups:true, notes:true, minimap:true, shake:true, fx:'full', bend:'curved'};
 try { Object.assign(SET, JSON.parse(localStorage.getItem(SET_KEY)) || {}); } catch(e){}
+const BENDS = {flat:0, curved:1, wild:1.5}; if (!Object.prototype.hasOwnProperty.call(BENDS, SET.bend)) SET.bend = 'curved';
 const L2 = a => Array.isArray(a) ? a[LANG === 'en' ? 1 : 0] : a;
 const num = n => Math.round(n).toLocaleString(LANG === 'en' ? 'en-US' : 'de-DE');
 const STR = {
@@ -410,6 +409,7 @@ const easeOutBack = t => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3*Math.p
 /* ================= RENDERER / SCENE ================= */
 const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const fine = () => SET.bend === 'flat' || qTier > 1 ? 1 : clamp(2/QV.pr, 1, 1.35);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -427,6 +427,25 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x160d1c);
 scene.fog = new THREE.FogExp2(0x1e1224, 0.012);
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 250);
+/* ---------- curved perspective ----------
+   The scene is rendered flat and a little wider than the screen; the first post pass then reads it through a
+   round wide-angle lens, so straight walls and floor tiles bow. C is the flat picture that covers the screen.
+   Everything that goes between world and screen (HUD marks, aiming, shock waves) takes the same way. */
+const LENS = {T:Math.tan(Math.PI*25/180), a:1, c:1, ex:0, ey:0, on:0, C:{x:0, y:0, w:1, h:1}}, LENS_MAX = 1.3;
+const SPACE = {curve:0, wide:1, near:1, ex:0, ey:0, roll:0, fresh:true}, stillLens = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const lensAngle = R => Math.min(LENS.c < 1e-3 ? R : Math.atan(LENS.c*R)/LENS.c, LENS_MAX);
+function lensToPlane(x, y){ const X = (x - LENS.ex)*LENS.a*LENS.T, Y = (y - LENS.ey)*LENS.T, R = Math.hypot(X, Y); if (!LENS.on || R < 1e-6) return [X, Y]; const k = Math.tan(lensAngle(R))/R; return [X*k, Y*k]; }
+function planeToLens(X, Y){ const q = Math.hypot(X, Y); if (LENS.on && q > 1e-6){ const t = Math.atan(q), k = (LENS.c < 1e-3 ? t : Math.tan(Math.min(LENS.c*t, 1.5))/LENS.c)/q; X *= k; Y *= k; } return [X/(LENS.a*LENS.T) + LENS.ex, Y/LENS.T + LENS.ey]; }
+/** sets the lens and gives the camera the flat picture that covers it */
+function setLens(fov){
+  LENS.a = camera.aspect; LENS.c = 1 - SPACE.curve; LENS.on = SPACE.curve > .002 ? 1 : 0; LENS.ex = LENS.on ? SPACE.ex : 0; LENS.ey = LENS.on ? SPACE.ey : 0; LENS.T = Math.tan(fov*Math.PI/360)*(LENS.on ? SPACE.wide : 1);
+  const far = () => { let m = 0; for (const x of [-1, 1]) for (const y of [-1, 1]) m = Math.max(m, Math.hypot((x - LENS.ex)*LENS.a, y - LENS.ey)); return Math.atan(LENS.c*m*LENS.T)/Math.max(LENS.c, 1e-3); };
+  if (LENS.on) for (let i = 0; i < 30 && far() > 1.15; i++) LENS.T *= .95; // never wider than the flat picture can hold sharply
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (let i = 0; i <= 12; i++) for (const [x, y] of [[i/6 - 1, -1], [i/6 - 1, 1], [-1, i/6 - 1], [1, i/6 - 1]]){ const [X, Y] = lensToPlane(x, y); x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); }
+  const C = LENS.C; C.x = (x0 + x1)/2; C.y = (y0 + y1)/2; C.h = Math.max((y1 - y0)/2, (x1 - x0)/2/LENS.a)*(LENS.on ? 1.002 : 1); C.w = C.h*LENS.a;
+  const n = camera.near; camera.projectionMatrix.makePerspective((C.x - C.w)*n, (C.x + C.w)*n, (C.y + C.h)*n, (C.y - C.h)*n, n, camera.far, camera.coordinateSystem); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+}
 function resize(){ renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 
@@ -2383,10 +2402,16 @@ composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .16, .4, 1.4);
 const MAXW_ = 8;
 const fxPass = new ShaderPass({
-  uniforms:{tDiffuse:{value:null}, waves:{value:Array.from({length:MAXW_}, () => new THREE.Vector4(0, 0, 1, 0))}, aspect:{value:1}, aberr:{value:0}, holy:{value:0}, time:{value:0}},
+  uniforms:{tDiffuse:{value:null}, waves:{value:Array.from({length:MAXW_}, () => new THREE.Vector4(0, 0, 1, 0))}, aspect:{value:1}, aberr:{value:0}, holy:{value:0}, time:{value:0}, lensA:{value:new THREE.Vector4(.466, 1, 1, 0)}, lensB:{value:new THREE.Vector2()}, lensC:{value:new THREE.Vector4(0, 0, 1, 1)}},
   vertexShader:`varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }`,
   fragmentShader:`
     uniform sampler2D tDiffuse; uniform vec4 waves[${MAXW_}]; uniform float aspect, aberr, holy, time; varying vec2 vUv;
+    uniform vec4 lensA, lensC; uniform vec2 lensB; // T, aspect, c, on | eye | centre and half size of the flat picture
+    vec2 lens(vec2 u){
+      if (lensA.w < .5) return u;
+      vec2 p = (u*2. - 1. - lensB)*vec2(lensA.y, 1.)*lensA.x; float R = max(length(p), 1e-5), t = min(lensA.z < 1e-3 ? R : atan(lensA.z*R)/lensA.z, 1.3);
+      return (p*tan(t)/R - lensC.xy)/lensC.zw*.5 + .5;
+    }
     void main(){
       vec2 uv = vUv, off = vec2(0.); float rimG = 0., rimW = 0.;
       for (int i = 0; i < ${MAXW_}; i++){
@@ -2400,7 +2425,7 @@ const fxPass = new ShaderPass({
       }
       vec2 c = uv - .5, uvd = uv - off;
       float ab = (aberr + length(off)*9.)*.012;
-      vec3 col = vec3(texture2D(tDiffuse, uvd + c*ab).r, texture2D(tDiffuse, uvd).g, texture2D(tDiffuse, uvd - c*ab).b);
+      vec3 col = vec3(texture2D(tDiffuse, lens(uvd + c*ab)).r, texture2D(tDiffuse, lens(uvd)).g, texture2D(tDiffuse, lens(uvd - c*ab)).b);
       if (any(isnan(col)) || any(isinf(col))) col = vec3(0.);
       col = min(col, vec3(6.)); // no single pixel may flare into a bloom firefly
       col += vec3(1., .78, .42)*rimG*.3 + vec3(.55, .85, 1.)*rimW*.2;
@@ -2432,15 +2457,15 @@ function updatePost(dt){
   for (let i = shocks.length - 1; i >= 0; i--){ const s = shocks[i]; s.t += dt; if (s.t >= s.dur) shocks.splice(i, 1); }
   for (let i = 0; i < MAXW_; i++){
     const s = shocks[i]; if (!s){ W[i].w = 0; continue; }
-    _sv.copy(s.p).project(camera); W[i].set(_sv.x*.5 + .5, _sv.y*.5 + .5, s.t/s.dur, _sv.z < 1 ? s.s : 0);
+    const [wx, wy, ok] = toScreen(_sv.copy(s.p)); W[i].set(wx/innerWidth, 1 - wy/innerHeight, s.t/s.dur, ok ? s.s : 0);
   }
-  const U = fxPass.uniforms; U.time.value = time; U.aspect.value = innerWidth/innerHeight;
+  const U = fxPass.uniforms; U.time.value = time; U.aspect.value = innerWidth/innerHeight; U.lensA.value.set(LENS.T, LENS.a, LENS.c, LENS.on); U.lensB.value.set(LENS.ex, LENS.ey); U.lensC.value.set(LENS.C.x, LENS.C.y, LENS.C.w, LENS.C.h);
   const hp = exo.target ? exo.p*beamS.v : 0;
   U.holy.value += (hp*.9 - U.holy.value)*(1 - Math.exp(-dt*6));
   U.aberr.value += (hp*(SET.fx === 'full' ? .12 : 0) - U.aberr.value)*(1 - Math.exp(-dt*6));
   bloomPass.strength = .16 + U.holy.value*.1;
 }
-function resizePost(){ composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight); }
+function resizePost(){ composer.setPixelRatio(renderer.getPixelRatio()*(qTier < 0 ? 1 : fine())); composer.setSize(innerWidth, innerHeight); }
 addEventListener('resize', resizePost); resizePost();
 
 /* ================= SHADER FX: beam, sigil, ripples, flares ================= */
@@ -2703,7 +2728,7 @@ function shake(a){ if (!SET.shake) return; shakeAmt = Math.max(shakeAmt, a); }
 /* ================= HUD helpers ================= */
 const hud = $('hud');
 const _proj = new THREE.Vector3();
-function toScreen(v){ _proj.copy(v).project(camera); return [(_proj.x*.5+.5)*innerWidth, (-_proj.y*.5+.5)*innerHeight, _proj.z < 1]; }
+function toScreen(v){ _proj.copy(v).project(camera); const [x, y] = planeToLens(LENS.C.x + _proj.x*LENS.C.w, LENS.C.y + _proj.y*LENS.C.h); return [(x*.5+.5)*innerWidth, (-y*.5+.5)*innerHeight, _proj.z < 1]; }
 let popCount = 0;
 function popup(text, pos, cls=''){
   if (!pos || popCount > 14) return;
@@ -4225,7 +4250,8 @@ cvs.addEventListener('pointerdown', e => {
   }
 });
 addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && e.button === 0) mouseDown = false; });
-function updateAim(){ ray.setFromCamera(mouse, camera); ray.ray.intersectPlane(groundPlane, aimPoint); aimPoint.x = clamp(aimPoint.x, LV.minx, LV.maxx); aimPoint.z = clamp(aimPoint.z, LV.minz, LV.maxz); }
+const _flat = new THREE.Vector2();
+function updateAim(){ const [X, Y] = lensToPlane(mouse.x, mouse.y); _flat.set((X - LENS.C.x)/LENS.C.w, (Y - LENS.C.y)/LENS.C.h); ray.setFromCamera(_flat, camera); ray.ray.intersectPlane(groundPlane, aimPoint); aimPoint.x = clamp(aimPoint.x, LV.minx, LV.maxx); aimPoint.z = clamp(aimPoint.z, LV.minz, LV.maxz); }
 // touch controls
 const joy = {x:0, y:0}; let joyId = null;
 const stick = $('stick'), knob = $('knob');
@@ -4454,6 +4480,7 @@ const SET_ROWS = [
   {k:'fps', label:['Bildrate anzeigen','Show frame rate'], opts:[[true,['An','On']], [false,['Aus','Off']]]},
   {k:'gore', label:['Blut','Blood'], opts:[['red',['Rot','Red']], ['ink',['Tinte','Ink']], ['off',['Aus','Off']]]},
   {k:'fx', label:['Bildeffekte','Screen effects'], opts:[['full',['Voll','Full']], ['low',['Reduziert','Reduced']]]},
+  {k:'bend', label:['Perspektive','Perspective'], opts:[['flat',['Gerade','Straight']], ['curved',['Gekrümmt','Curved']], ['wild',['Stark gekrümmt','Very curved']]]},
   {k:'shake', label:['Bildschirmwackeln','Screen shake'], opts:[[true,['An','On']], [false,['Aus','Off']]]},
   {k:'chips', label:['Tastenleiste unten','Control bar'], opts:[[true,['Zeigen','Show']], [false,['Ausblenden','Hide']]]},
   {k:'hints', label:['Tipps','Hints'], opts:[[true,['Zeigen','Show']], [false,['Ausblenden','Hide']]]},
@@ -4468,6 +4495,7 @@ function applySettings(){
   b.toggle('hide-popups', !SET.popups); b.toggle('hide-notes', !SET.notes); b.toggle('hide-minimap', !SET.minimap);
   b.toggle('gore-ink', SET.gore === 'ink'); b.toggle('gore-off', SET.gore === 'off');
   if (typeof bloomPass !== 'undefined') bloomPass.enabled = SET.fx === 'full' && QV.bloom;
+  if (qTier >= 0 && typeof resizePost === 'function') resizePost();
   if (SET.quality !== 'auto') setTier(+SET.quality); else { if (qTier < 0) setTier(0); GOV.cool = 1; } $('fps').hidden = !SET.fps;
   woundMat.color.setHex(SET.gore === 'ink' ? 0x0c1024 : 0x5a0308); woundMat.emissive.setHex(SET.gore === 'ink' ? 0x020410 : 0x140000);
   try { localStorage.setItem(SET_KEY, JSON.stringify(SET)); } catch(e){}
@@ -4502,7 +4530,7 @@ function renderLegend(){ const L = $('legend'); L.innerHTML = '';
 // shadow refresh, particle budgets, physics accuracy) and steps back up once there is headroom again.
 function setTier(t){
   t = clamp(t|0, 0, QUAL.length - 1); if (t === qTier) return; qTier = t; QV = QUAL[t];
-  renderer.setPixelRatio(QV.pr); composer.setPixelRatio(QV.pr);
+  renderer.setPixelRatio(QV.pr); composer.setPixelRatio(QV.pr*fine());
   for (const rt of [composer.renderTarget1, composer.renderTarget2]){ if (rt.samples !== QV.msaa){ rt.samples = QV.msaa; rt.dispose(); } }
   composer.setSize(innerWidth, innerHeight);
   bloomPass.enabled = QV.bloom && SET.fx === 'full';
@@ -5030,14 +5058,32 @@ if (exo.target) spring(beamS, 'v', 1, 220, 11, dt); else { beamS.v = 0; beamS.vV
     springVec(camPos, camVel, camTarget, 38, 12, dt);
     springVec(camLook, lookVel, lookTarget, 48, 13.5, dt);
   }
+  { // curved perspective: calm rooms bow gently; prayer pulls the room towards the possessed, blows jolt it, fear makes it sway
+    const b = BENDS[SET.bend], k = Math.min(1, b), more = Math.max(0, b - 1), tall = camera.aspect < .8, g = {curve:tall ? .68 : .52, wide:tall ? 1.62 : 1.36, near:tall ? .54 : .66, ex:0, ey:tall ? 0 : .06, roll:0};
+    let rate = 3.2;
+    if (cc){ g.curve = .42; g.wide = 1.12; g.near = 1; g.ey = 0; rate = 6; }
+    else if (!stillLens){
+      if (mode === 'menu') g.roll = .03*Math.sin(time*.5);
+      else if (player.alive){
+        const sp = Math.min(1, Math.hypot(player.mv.x, player.mv.z)/9); g.wide *= 1 + .05*sp;
+        if (exo.target && exo.target.parts){ const q = toScreen(exo.target.parts.torso.group.position), e = .35 + .65*exo.p; g.ex = -clamp(q[0]/innerWidth*2 - 1 - LENS.ex, -.9, .9)*.45*e; g.ey = -clamp(1 - q[1]/innerHeight*2 - LENS.ey, -.9, .9)*.45*e; g.curve += .2*e; g.wide *= 1 - .1*e; rate = 4.5; }
+        if (boss) { g.curve += .06; g.roll += .022*Math.sin(time*.9); }
+        if (player.hp < mods.maxHp*.3){ g.curve += .08; g.roll += .035*Math.sin(time*1.9); }
+      } else { g.curve += .22; g.wide *= 1.12; g.roll = .12; rate = 1.4; }
+      g.curve += .22*(1 - timeScale);
+      if (SET.shake) { g.curve += .3*Math.min(1, shakeAmt); if (shakeAmt > .2) rate = 16; }
+    }
+    g.curve = clamp(g.curve*k + .32*more, 0, .9)*(k ? 1 : 0); g.wide = 1 + (g.wide - 1)*k + .42*more; g.near = 1 + (g.near - 1)*k - (cc ? 0 : .2*more); g.ex *= k; g.ey *= k; g.roll *= k*(1 + more);
+    const e = SPACE.fresh || !k ? 1 : 1 - Math.exp(-dt*rate); SPACE.fresh = false; for (const n in g) SPACE[n] += (g[n] - SPACE[n])*e;
+  }
   shakeAmt *= Math.exp(-dt*6);
   const sa = shakeAmt*(cc ? .12 : .35), t = time*1000/16;
   const shx = (Math.sin(t*.91) + Math.sin(t*1.73 + 1.3)*.6)*sa, shy = (Math.sin(t*1.13 + 2.1) + Math.sin(t*2.07)*.5)*sa, shz = (Math.sin(t*.77 + 4) + Math.sin(t*1.51 + .4)*.6)*sa;
-  camera.position.set(camPos.x + shx, camPos.y + shy, camPos.z + shz);
-  camera.lookAt(camLook);
+  const nr = SPACE.near; camera.position.set(camLook.x + (camPos.x - camLook.x)*nr + shx, camLook.y + (camPos.y - camLook.y)*nr + shy, camLook.z + (camPos.z - camLook.z)*nr + shz);
+  camera.lookAt(camLook); if (Math.abs(SPACE.roll) > 1e-4) camera.rotateZ(SPACE.roll);
   fovKickV += (-fovKick*140 - fovKickV*11)*dt; fovKick += fovKickV*dt;
   const fov = 50 + fovKick + (1 - timeScale)*-6;
-  if (Math.abs(camera.fov - fov) > .01){ camera.fov = fov; camera.updateProjectionMatrix(); }
+  camera.fov = fov; setLens(fov); camera.updateMatrixWorld();
   moonLight.position.set(camLook.x - 14, 28, camLook.z + 12); moonLight.target.position.copy(camLook); moonLight.target.updateMatrixWorld();
   // HUD
   hurtFlash = Math.max(0, hurtFlash - dt*1.8);
@@ -5131,7 +5177,7 @@ setupMenu();
   try { renderer.compile(scene, camera); composer.render(); } catch(e){}
   scene.remove(wr, wf); beam.visible = exoRing.visible = false; }
 requestAnimationFrame(frame);
-window.__scene = scene; window.__game = { camera, PF, renderer, composer, get qTier(){ return qTier; }, setTier, get coins(){ return coins; }, set coins(v){ coins = v; }, upg, buyUpgrade, startRoller, openRelics, releaseBlast, get rollers(){ return MZ && MZ.rollers; }, get clipsFound(){ return clipsFound; }, showNote, get camPos(){ return camPos; }, get info(){ return {timeScale, slowT, slowTarget, stopT, fov:camera.fov, fovKick}; }, tick(sec){ const t0=performance.now(); for (let i=0;i<sec*60;i++){ if (mode === 'cine') updateCine(1/60); update(1/60); present(1/60, true); } return performance.now()-t0; }, get cine(){ return cine; }, startOutro, get FL(){ return FL; }, get RD(){ return RD; }, get mode(){ return mode; }, startGame, player, blast, kick, splash, explodeRagdoll, spawnEnemy, get score(){ return score; }, stats, world, get mods(){ return mods; }, get wave(){ return wave; }, get relicOffer(){ return relicOffer; }, takeRelic, get boss(){ return boss; }, get MZ(){ return MZ; }, get curRoom(){ return curRoom; }, get gameMode(){ return gameMode; }, get depth(){ return depth; }, get LV(){ return LV; }, descend, enterCrypt, get aliveCount(){ return aliveCount; }, headPop };
+window.__scene = scene; window.__game = { LENS, SPACE, SET, toScreen, aimAt(x, y){ mouse.set(x/innerWidth*2 - 1, 1 - y/innerHeight*2); ray.camera = camera; updateAim(); return aimPoint; }, camera, PF, renderer, composer, get qTier(){ return qTier; }, setTier, get coins(){ return coins; }, set coins(v){ coins = v; }, upg, buyUpgrade, startRoller, openRelics, releaseBlast, get rollers(){ return MZ && MZ.rollers; }, get clipsFound(){ return clipsFound; }, showNote, get camPos(){ return camPos; }, get info(){ return {timeScale, slowT, slowTarget, stopT, fov:camera.fov, fovKick}; }, tick(sec){ const t0=performance.now(); for (let i=0;i<sec*60;i++){ if (mode === 'cine') updateCine(1/60); update(1/60); present(1/60, true); } return performance.now()-t0; }, get cine(){ return cine; }, startOutro, get FL(){ return FL; }, get RD(){ return RD; }, get mode(){ return mode; }, startGame, player, blast, kick, splash, explodeRagdoll, spawnEnemy, get score(){ return score; }, stats, world, get mods(){ return mods; }, get wave(){ return wave; }, get relicOffer(){ return relicOffer; }, takeRelic, get boss(){ return boss; }, get MZ(){ return MZ; }, get curRoom(){ return curRoom; }, get gameMode(){ return gameMode; }, get depth(){ return depth; }, get LV(){ return LV; }, descend, enterCrypt, get aliveCount(){ return aliveCount; }, headPop };
 </script>
 
 </html>

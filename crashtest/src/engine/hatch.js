@@ -2,6 +2,7 @@
 // distance along it), so strokes run on from plane to plane like a sleeve and foreshorten with the body,
 // while their spacing on the page stays even at any zoom.
 import * as THREE from 'three';
+import { curl, CURL_GLSL, PROJECT } from './curl.js';
 
 export const MODES = { tone: 0, hatch: 1, both: 2, brush: 3 };
 export const hatch = { hMode: { value: 0 }, hGap: { value: 6 }, hWide: { value: 1 }, hInk: { value: new THREE.Color(0x1d1916) }, hPaper: { value: new THREE.Color(0xfffaf0) } };
@@ -63,7 +64,7 @@ vec3 hHurt(vec3 p){
 }
 #endif
 `;
-const VERT = s => { s.vertexShader = 'attribute vec2 hatchUv; varying vec2 vHatch;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHatch = hatchUv;\n#ifdef HURT\nvHurt = (hHome * vec4(transformed, 1.)).xyz; vSkin = mat3(hHome) * normal;\n#endif').replace('void main() {', '#ifdef HURT\nuniform mat4 hHome; varying vec3 vHurt; varying vec3 vSkin;\n#endif\nvoid main() {'); };
+const VERT = s => { Object.assign(s.uniforms, curl); s.vertexShader = 'attribute vec2 hatchUv; varying vec2 vHatch;\n' + CURL_GLSL + '\n' + s.vertexShader.replace('#include <project_vertex>', PROJECT).replace('#include <begin_vertex>', '#include <begin_vertex>\nvHatch = hatchUv;\n#ifdef HURT\nvHurt = (hHome * vec4(transformed, 1.)).xyz; vSkin = mat3(hHome) * normal;\n#endif').replace('void main() {', '#ifdef HURT\nuniform mat4 hHome; varying vec3 vHurt; varying vec3 vSkin;\n#endif\nvoid main() {'); };
 
 /** Teach a toon material to hatch its own lighting. */
 export function hatchBody(m) {

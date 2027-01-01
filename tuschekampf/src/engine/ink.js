@@ -4,18 +4,20 @@
 // Because the width travels with the edge, strokes swell and thin smoothly and stay crisp at any size or curve.
 import * as THREE from 'three';
 import { cover, isPlain, LENS_GLSL } from './lens.js';
+import { curl, CURL_GLSL } from './curl.js';
 
 export const BODY = 1, OVER = 2; // render layers: numbered planes, and overlays drawn above the ink
 const sunDir = { value: new THREE.Vector3(0, 1, 0) }, lens = { lensA: { value: new THREE.Vector4() }, lensB: { value: new THREE.Vector4() }, lensC: { value: new THREE.Vector4() } };
 // jid below 200 is the doll and its scarf, 200 to 249 are props, 250 is the ground
 const idMat = new THREE.ShaderMaterial({
   side: THREE.DoubleSide,
-  uniforms: { sunDir },
-  vertexShader: `attribute float pid; attribute float jid; varying float vP; varying float vJ; varying vec3 vN; void main(){ vP=pid; vJ=jid; mat4 m=modelMatrix;
+  uniforms: { sunDir, ...curl },
+  vertexShader: `${CURL_GLSL}
+attribute float pid; attribute float jid; varying float vP; varying float vJ; varying vec3 vN; void main(){ vP=pid; vJ=jid; mat4 m=modelMatrix;
 #ifdef USE_INSTANCING
  m=modelMatrix*instanceMatrix; vP+=float(gl_InstanceID)*173.;
 #endif
- vN=mat3(m)*normal; gl_Position=projectionMatrix*viewMatrix*m*vec4(position,1.); }`,
+ vN=mat3(m)*normal; vec4 w=m*vec4(position,1.); w.xyz=curlUp(w.xyz); gl_Position=projectionMatrix*viewMatrix*w; }`,
   fragmentShader: 'uniform vec3 sunDir; varying float vP; varying float vJ; varying vec3 vN; void main(){ float p=floor(vP+.5); gl_FragColor=vec4(mod(p,256.)/255.,floor(p/256.)/255.,floor(vJ+.5)/255.,.8+.2*dot(normalize(vN),sunDir)); }',
 });
 const vertexShader = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
@@ -80,18 +82,18 @@ function target(name, w, h, make) { let t = pool[name]; if (!t) t = pool[name] =
 const NEAREST = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false };
 const idTarget = (w, h) => { const t = new THREE.WebGLRenderTarget(w, h, NEAREST); t.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); return t; };
 const field = (w, h) => new THREE.WebGLRenderTarget(w, h, { ...NEAREST, type: THREE.HalfFloatType, depthBuffer: false });
-const picture = (w, h) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 });
+const picture = (w, h) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 2 });
 // the bend magnifies the middle of the off-screen picture, so ruled lines are drawn finer to match
 const widths = (scene, k) => scene.traverse(o => { const m = o.material; if (m?.isLineMaterial) { if (k === null) { if (m.userData.lw) m.linewidth = m.userData.lw; m.userData.lw = 0; } else if (!m.userData.lw) { m.userData.lw = m.linewidth; m.linewidth *= k; } } });
 
 export const setSun = v => sunDir.value.copy(v).normalize();
 
 /** Shaded scene, then ink, then overlays. style: 0 even line, 0.5 pen, 1 brush. */
-export function draw(renderer, scene, camera, L, { weight = 1.5, fade = 1, style = 0, reach = 10, haze = 0, detail = 1.5, edge = 1.2, onScale } = {}) {
+export function draw(renderer, scene, camera, L, { weight = 1.5, fade = 1, style = 0, reach = 10, haze = 0, detail = 1.5, edge = 1.2, finest = 6, onScale } = {}) {
   renderer.getDrawingBufferSize(size);
   const bent = !isPlain(L), C = bent ? cover(L) : { x: 0, y: 0, w: L.T * L.a, h: L.T }, G = C.h / L.T, limit = renderer.capabilities.maxTextureSize / Math.max(size.x, size.y), area = size.x * size.y;
   lens.lensA.value.set(L.T, L.a, L.c, L.type); lens.lensB.value.set(L.ex, L.ey, +bent, 0); lens.lensC.value.set(C.x, C.y, C.w, C.h);
-  const k = Math.min(Math.max(detail, Math.min(6, 1.8 * G)), limit, Math.sqrt(1.2e7 / area)), ids = target('ids', Math.round(size.x * k), Math.round(size.y * k), idTarget);
+  const k = Math.min(bent ? Math.max(1, Math.min(finest, 1.8 * G)) : detail, limit, Math.sqrt((bent ? 6e6 : 1.2e7) / area)), ids = target('ids', Math.round(size.x * k), Math.round(size.y * k), idTarget);
   const r = renderer.getPixelRatio(), auto = renderer.autoClear, alpha = renderer.getClearAlpha(); renderer.getClearColor(clear);
   const layer = (n, to) => { camera.layers.set(n); renderer.setRenderTarget(to); renderer.render(scene, camera); }, stamp = (m, to = null) => { quad.material = m; renderer.setRenderTarget(to); renderer.render(quadScene, flatCam); };
   try {

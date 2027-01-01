@@ -2,15 +2,16 @@
 import RAPIER from '../lib/rapier.js';
 import { createGame, LEVELS, STEP, BEST } from './game.js';
 import { read, SAMPLE } from './gesture.js';
-import { createView, paintHall } from './view.js';
+import { createView } from './view.js';
+import { BENDS } from './space.js';
 import { createFx } from './engine/fx.js';
 import * as sound from './engine/sound.js';
 import { T, DE } from './words.js';
 
 const $ = id => document.getElementById(id), calmMotion = matchMedia('(prefers-reduced-motion:reduce)').matches, KEY = 'tuschekampf';
 let game, view, fx, acc = 0, last = 0, mode = 'menu', level = 1, seed = Date.now() % 1e6, endAt = 0, wasPaused = false;
-const save = { open: 1, best: {}, coach: true, mute: false };
-try { const o = JSON.parse(localStorage.getItem(KEY)) || {}; if (Number.isInteger(o.open)) save.open = Math.min(4, Math.max(1, o.open)); for (let i = 1; i < 5; i++) if (o.best?.[i] > 0 && Number.isFinite(o.best[i])) save.best[i] = o.best[i]; if (o.coach === false) save.coach = false; if (o.mute === true) save.mute = true; } catch { /* first visit */ }
+const save = { open: 1, best: {}, coach: true, mute: false, bend: 'curved' };
+try { const o = JSON.parse(localStorage.getItem(KEY)) || {}; if (Number.isInteger(o.open)) save.open = Math.min(4, Math.max(1, o.open)); for (let i = 1; i < 5; i++) if (o.best?.[i] > 0 && Number.isFinite(o.best[i])) save.best[i] = o.best[i]; if (o.coach === false) save.coach = false; if (o.mute === true) save.mute = true; if (Object.hasOwn(BENDS, o.bend)) save.bend = o.bend; } catch { /* first visit */ }
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private window */ } };
 const secs = t => (DE ? t.toFixed(1).replace('.', ',') : t.toFixed(1)) + ' s';
 
@@ -31,6 +32,8 @@ function list() {
   $('foes').innerHTML = [1, 2, 3, 4].map(i => { const id = LEVELS[i].id, shut = i > save.open; return `<li><button data-level="${i}" ${shut ? 'disabled' : ''} aria-pressed="${i === level}"><b>${T.names[id]}</b><span>${shut ? T.locked : save.best[i] ? `${T.beaten}, ${T.best} ${secs(save.best[i])}` : T.about[id]}</span></button></li>`; }).join('');
   $('mute').textContent = save.mute ? T.soundOff : T.soundOn; $('mute').setAttribute('aria-pressed', save.mute);
 }
+/** The choice of perspective, in the menu and in the pause. */
+function bends() { for (const box of document.querySelectorAll('.bends')) { box.setAttribute('aria-label', T.bend); box.replaceChildren(...Object.keys(BENDS).map(k => { const b = document.createElement('button'); b.type = 'button'; b.textContent = T.bends[k]; b.dataset.bend = k; b.setAttribute('aria-pressed', k === save.bend); b.onclick = () => { save.bend = k; keep(); bends(); view.bend(BENDS[k], calmMotion); box.querySelector(`[data-bend=${k}]`).focus({ preventScroll: true }); }; return b; })); } }
 
 /* ---------- the brush ---------- */
 const ink = $('ink'), x = ink.getContext('2d'); let W = 1, H = 1, K = 1, stroke = null, still = 0; const old = [];
@@ -70,11 +73,11 @@ function events() {
     case 'hint': sound.tell(); break;
     case 'wind': if (teaching(e.kind)) { const b = BEST[e.kind]; ghost = { k: b === 'block' ? 'block' + e.side : KEYS[b], t: 0, text: T.sign[e.kind][1] + ': ' + T.sign[e.kind][2] }; } break;
     case 'whoosh': sound.swish(0.3); break; case 'swing': sound.swish(e.kind === 'enso' ? 0 : 1); if (e.kind === 'enso') view.kick(0, 5); break;
-    case 'land': sound.crack(e.kind === 'enso' ? 1 : e.heavy ? 0.7 : 0.35); fx.splat(e, e.kind === 'enso' ? 12 : e.heavy ? 6 : 2.5); view.kick(calmMotion ? 0 : e.heavy ? 0.035 : 0.012, e.heavy ? 3 : 0); if (e.heavy || e.counter) fx.word({ ...e, x: e.x - 0.25, y: e.y - 0.45 }, pick(T.land), e.kind === 'enso', e.kind === 'enso' ? 1.5 : 0.8); break;
+    case 'land': if (e.heavy || e.counter) view.space.hit(e.kind === 'enso' ? 1 : 0.45); sound.crack(e.kind === 'enso' ? 1 : e.heavy ? 0.7 : 0.35); fx.splat(e, e.kind === 'enso' ? 12 : e.heavy ? 6 : 2.5); view.kick(calmMotion ? 0 : e.heavy ? 0.035 : 0.012, e.heavy ? 3 : 0); if (e.heavy || e.counter) fx.word({ ...e, x: e.x - 0.25, y: e.y - 0.45 }, pick(T.land), e.kind === 'enso', e.kind === 'enso' ? 1.5 : 0.8); break;
     case 'stopped': sound.knock(3); note(T.stopped[e.guard], 1.5); break;
     case 'perfect': ghost = null; sound.pluck(); sound.pluck(); note(T.perfect, 0.9, true); view.kick(0, 2.5); break;
     case 'guarded': case 'evaded': ghost = null; if (e.type === 'guarded') sound.knock(5); note(T[e.type], 0.7); break;
-    case 'hurt': ghost = null; sound.crack(0.8); fx.splat({ ...e, z: e.z + 0.1 }, 3); view.kick(calmMotion ? 0 : 0.05, 0); note(`${T.sign[e.kind][0]}: ${T.sign[e.kind][1]}. ${T.sign[e.kind][2]}.`, 3.2); $('hit').classList.remove('on'); void $('hit').offsetWidth; $('hit').classList.add('on'); break;
+    case 'hurt': ghost = null; sound.crack(0.8); view.space.hit(0.8, e.side === 'L' ? 1 : -1); fx.splat({ ...e, z: e.z + 0.1 }, 3); view.kick(calmMotion ? 0 : 0.05, 0); note(`${T.sign[e.kind][0]}: ${T.sign[e.kind][1]}. ${T.sign[e.kind][2]}.`, 3.2); $('hit').classList.remove('on'); void $('hit').offsetWidth; $('hit').classList.add('on'); break;
     case 'tired': note(T.tired, 0.8); break; case 'noki': note(T.noki, 1); break; case 'broken': note(T.broken, 0.9, true); break;
     case 'foedown': case 'ko': sound.drum(); ghost = null; if (e.type === 'ko') { sound.bell(3); note(T.win, 2, true); } break;
     case 'medown': sound.drum(); note(T.rise, 9); break; case 'push': sound.leap(); break;
@@ -92,7 +95,7 @@ function hud(dt) {
 }
 
 /* ---------- running ---------- */
-function load(l) { game?.free(); level = l; game = createGame(RAPIER, { level: l, seed: ++seed }); window.game = game; view.cast(game); fx.clear(); ghost = null; old.length = labels.length = 0; stroke = null; acc = 0; shown = {}; $('foename').textContent = T.names[LEVELS[l].id]; $('note').className = ''; }
+function load(l) { game?.free(); level = l; game = createGame(RAPIER, { level: l, seed: ++seed }); window.game = game; view.cast(game); fx.clear(); ghost = null; view.space.reset(); old.length = labels.length = 0; stroke = null; acc = 0; shown = {}; $('foename').textContent = T.names[LEVELS[l].id]; $('note').className = ''; }
 function screen(s) { mode = s; document.body.dataset.mode = s; for (const n of ['menu', 'paused', 'end']) $(n).hidden = n !== s; sound.setMuted(save.mute); }
 function fight(l) { sound.wake(); load(l); screen('fight'); endAt = 0; }
 function menu() { load(Math.min(level || 1, save.open)); screen('menu'); list(); }
@@ -120,8 +123,8 @@ $('go').onclick = () => fight(level); $('train').onclick = () => fight(0); $('ag
 $('foes').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) { load(+b.dataset.level); list(); $('foes').querySelector(`[data-level="${level}"]`).focus({ preventScroll: true }); } }; $('coach').onchange = e => { save.coach = e.target.checked; keep(); }; $('mute').onclick = () => { save.mute = !save.mute; keep(); sound.setMuted(save.mute); list(); };
 (async () => {
   words(); try {
-    await RAPIER.init(); view = createView($('scene')); fx = createFx($('fx'), view.stage.project); level = save.open; menu();
-    const fit = () => { W = s.clientWidth; H = s.clientHeight; if (!W || !H) return; view.stage.resize(W, H); fx.resize(W, H); K = Math.min(2, devicePixelRatio); ink.width = W * K; ink.height = H * K; paintHall($('hall')); }; fit(); new ResizeObserver(fit).observe(s);
-    window.test = { fight, advance, draw: dt => { view.show(game, 0, dt, mode === 'menu'); fx.draw(dt, 0); drawInk(dt); hud(dt); } }; requestAnimationFrame(tick); $('wait').hidden = true; document.documentElement.dataset.ready = '1';
+    await RAPIER.init(); view = createView($('scene'), $('hall')); bends(); view.bend(BENDS[save.bend], calmMotion); fx = createFx($('fx'), view.stage.project); level = save.open; menu();
+    const fit = () => { W = s.clientWidth; H = s.clientHeight; if (!W || !H) return; view.stage.resize(W, H); fx.resize(W, H); K = Math.min(2, devicePixelRatio); ink.width = W * K; ink.height = H * K; view.bend(BENDS[save.bend], calmMotion); }; fit(); new ResizeObserver(fit).observe(s);
+    window.test = { fight, advance, glove: (i = 1) => { const p = view.glove('foe', i); return view.stage.project(p.x, p.y, p.z); }, draw: dt => { view.show(game, 0, dt, mode === 'menu'); fx.draw(dt, 0); drawInk(dt); hud(dt); } }; requestAnimationFrame(tick); $('wait').hidden = true; document.documentElement.dataset.ready = '1';
   } catch (e) { console.error(e); $('wait').textContent = T.fail; }
 })();

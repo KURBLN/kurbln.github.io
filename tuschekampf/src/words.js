@@ -1,5 +1,6 @@
 // All words of the game in one place.
 const de = {
+  bend: 'Perspektive', bends: { flat: 'Gerade', curved: 'Gekrümmt', wild: 'Stark gekrümmt' },
   sub: 'Zeichne Schläge. Lies den Gegner.', fight: 'Kämpfen', train: 'Üben', again: 'Noch einmal', nextFoe: 'Nächster Gegner', menu: 'Zum Menü', resume: 'Weiter', pause: 'Pause', soundOn: 'Ton an', soundOff: 'Ton aus', pauseLabel: 'Kampf anhalten',
   coach: 'Lehrer zeigt neue Schläge in Zeitlupe', locked: 'noch verschlossen', best: 'Bestzeit', beaten: 'besiegt', foes: 'Gegner', strokes: 'Die Striche', signs: 'Die Zeichen des Gegners',
   up: 'Nach oben: Angriff', upText: 'Der Finger zeichnet den Weg der Faust. Jeder Bogen ist ein Schlag.', down: 'Nach unten oder zur Seite: Abwehr', downText: 'Finger liegen lassen hält Deckung und Hocke.',
@@ -13,6 +14,7 @@ const de = {
   win: 'K. o.!', lose: 'Ausgezählt', time: 'Zeit', perfects: 'Perfekt gelesen', landed: 'Treffer', taken: 'Eingesteckt', record: 'Neue Bestzeit', you: 'Du', him: 'Gegner', whole: 'kein Kratzer', fail: 'Das Spiel konnte nicht starten. Es braucht WebGL.', loading: 'Tusche wird angerührt …', all: 'Alle Gegner besiegt.',
 };
 const en = {
+  bend: 'Perspective', bends: { flat: 'Straight', curved: 'Curved', wild: 'Very curved' },
   sub: 'Draw your punches. Read your opponent.', fight: 'Fight', train: 'Practise', again: 'Once more', nextFoe: 'Next opponent', menu: 'To the menu', resume: 'Continue', pause: 'Paused', soundOn: 'Sound on', soundOff: 'Sound off', pauseLabel: 'Pause the fight',
   coach: 'Teacher shows new punches in slow motion', locked: 'still locked', best: 'best time', beaten: 'beaten', foes: 'Opponents', strokes: 'The strokes', signs: 'The signs to read',
   up: 'Upwards: attack', upText: 'Your finger draws the way of the fist. Every bend is a punch.', down: 'Downwards or sideways: defend', downText: 'Leave the finger down to hold a guard or a crouch.',

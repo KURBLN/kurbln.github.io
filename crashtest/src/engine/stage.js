@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { Figure, loft, planes } from './figure.js';
 import { hatchBody, hatch, MODES } from './hatch.js';
 import { draw, setSun, BODY } from './ink.js';
-import { makeLens, widest } from './lens.js';
+import { makeLens, widest, isPlain, toScreen, toPlane } from './lens.js';
+import { setCurl, curlPoint, splinter } from './curl.js';
 import { blankPose } from './skeleton.js';
 import { S } from './ragdoll.js';
 const V = THREE.Vector3, clamp = THREE.MathUtils.clamp;
@@ -17,11 +18,11 @@ export const ring = (n, y, r, o = {}) => Array.from({ length: n }, (_, i) => { c
 export const box = (w, h, d, { x = 0, y = 0, z = 0 } = {}) => [y, y + h].map(Y => [[w / 2, d / 2], [w / 2, -d / 2], [-w / 2, -d / 2], [-w / 2, d / 2]].map(([a, b]) => [x + a, Y, z + b]));
 /** Rings of a ball. */
 export const ball = (r, y = 0, { x = 0, z = 0, n = 9 } = {}) => [-0.96, -0.7, -0.25, 0.25, 0.7, 0.96].map(t => ring(n, y + t * r, r * Math.sqrt(1 - t * t), { x, z }));
-/** One geometry from stacks of rings: parts = [[rings, colour], ...]. kind 200-249, one number per sort of thing. */
-export function solid(parts, kind = 200) {
+/** One geometry from stacks of rings: parts = [[rings, colour], ...]. kind 200-249, one number per sort of thing. fine: longest edge in metres, 0 for no limit. */
+export function solid(parts, kind = 200, fine = 2.4) {
   const P = [], N = [], U = [], I = [], C = [], c = new THREE.Color(); let base = 0;
   for (const [rings, color] of parts) { const arr = loft(rings), { normal, id, hatchUv } = planes(arr, rings); c.set(color); for (const v of arr) P.push(v); for (const v of normal) N.push(v); for (const v of hatchUv) U.push(v * 2); let top = 0; for (const v of id) { I.push(base + v); C.push(c.r, c.g, c.b); top = Math.max(top, v); } base += top + 1; }
-  return stamp(new THREE.BufferGeometry(), { position: [P, 3], normal: [N, 3], hatchUv: [U, 2], color: [C, 3], pid: [I, 1] }, kind);
+  const data = { position: [P, 3], normal: [N, 3], hatchUv: [U, 2], color: [C, 3], pid: [I, 1] }; return stamp(new THREE.BufferGeometry(), fine ? splinter(data, fine) : data, kind);
 }
 function stamp(g, data, kind) { for (const k in data) g.setAttribute(k, new THREE.Float32BufferAttribute(...data[k])); g.setAttribute('jid', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(kind), 1)); return g; }
 /** Ground as a drawn height field: height(x, z) over x0..x1, z0..z1. Ridges get a line where they hide ground behind them. */
@@ -43,9 +44,9 @@ export function createStage(canvas, { paper = PAPER, haze = 0.006, shade = 'brus
   scene.add(sun, sun.target, new THREE.AmbientLight(0xffffff, Math.PI * 0.15)); hatch.hMode.value = MODES[shade]; hatch.hPaper.value.set(0xffffff);
   const look = new Figure(); look.setTones(shade === 'tone' || shade === 'both' ? 3 : 'smooth'); const tones = look.tones, mats = new Map(); let dolls = 0;
   const toon = (color, o = {}) => { const k = color + JSON.stringify(o); if (!mats.has(k)) { const m = hatchBody(new THREE.MeshToonMaterial({ color, ...o })); m.gradientMap = tones; mats.set(k, m); } return mats.get(k); };
-  function add(geometry, { color = 0xffffff, at = [0, 0, 0], turn = 0, size = 1, parent = scene } = {}) { const m = new THREE.Mesh(geometry, toon(color, geometry.attributes.color ? { vertexColors: true } : {})); m.position.set(...at); m.rotation.y = turn; m.scale.setScalar(size); m.castShadow = m.receiveShadow = true; m.layers.enable(BODY); parent.add(m); return m; }
+  function add(geometry, { color = 0xffffff, at = [0, 0, 0], turn = 0, size = 1, parent = scene } = {}) { const m = new THREE.Mesh(geometry, toon(color, geometry.attributes.color ? { vertexColors: true } : {})); m.position.set(...at); m.rotation.y = turn; m.scale.setScalar(size); m.castShadow = m.receiveShadow = true; m.layers.enable(BODY); m.frustumCulled = false; parent.add(m); return m; }
   /** Many copies of one geometry: list of { x, y, z, turn, size }. */
-  function many(geometry, list, { color = 0xffffff, parent = scene } = {}) { const m = new THREE.InstancedMesh(geometry, toon(color, geometry.attributes.color ? { vertexColors: true } : {}), list.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new V(0, 1, 0); list.forEach((t, i) => m.setMatrixAt(i, M.compose(new V(t.x, t.y, t.z), q.setFromAxisAngle(up, t.turn || 0), new V().setScalar(t.size || 1)))); m.castShadow = m.receiveShadow = true; m.layers.enable(BODY); m.computeBoundingSphere(); parent.add(m); return m; }
+  function many(geometry, list, { color = 0xffffff, parent = scene } = {}) { const m = new THREE.InstancedMesh(geometry, toon(color, geometry.attributes.color ? { vertexColors: true } : {}), list.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new V(0, 1, 0); list.forEach((t, i) => m.setMatrixAt(i, M.compose(new V(t.x, t.y, t.z), q.setFromAxisAngle(up, t.turn || 0), new V().setScalar(t.size || 1)))); m.castShadow = m.receiveShadow = true; m.layers.enable(BODY); m.computeBoundingSphere(); m.frustumCulled = false; parent.add(m); return m; }
 
   /** A drawn doll. show(ragdoll.skeleton()) every frame. scarf: colour or null. */
   function doll(props, { color = 0xffffff, scarf = RED, wind = [-1.4, 0.3, -0.6], floor = () => 0 } = {}) {
@@ -68,15 +69,26 @@ export function createStage(canvas, { paper = PAPER, haze = 0.006, shade = 'brus
   }
 
   // drawing quality steps: fewer pixels when frames take too long
-  const Q = [[1.5, 1.5, 1.25], [1.25, 1.25, 1], [1, 1.2, 1], [0.8, 1, 1], [0.62, 1, 1]]; let level = 0, w = 1, h = 1, slow = 0, count = 0, last = 0;
+  // pixel ratio, detail of the numbered planes, detail of the edges, how much finer than the screen a bent picture is drawn
+  const Q = [[1.5, 1.5, 1.25, 1.75], [1.25, 1.25, 1, 1.6], [1, 1.2, 1, 1.5], [0.8, 1, 1, 1.4], [0.62, 1, 1, 1.3]]; let level = 0, w = 1, h = 1, slow = 0, count = 0, last = 0;
   function resize(W, H) { w = W; h = H; renderer.setPixelRatio(Math.min(devicePixelRatio, Q[level][0])); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
-  /** focus: the point the light follows and line widths are set for. curve 0..1 and bow bend the view (fisheye). */
-  function render(focus, { curve = 0, bow = 'round' } = {}) {
+  let lens = makeLens();
+  /**
+   * focus: the point the light follows and line widths are set for. curve 0..1 and bow bend the view (fisheye).
+   * wide: half height of the picture in tangents, instead of camera.fov. eye: [x, y] on screen, -1..1, where the bowing is centred.
+   * curl: { x, z, flat, bend, turn } lets the ground itself fall away or roll up in the distance, see curl.js.
+   */
+  function render(focus, { curve = 0, bow = 'round', wide = Math.tan(camera.fov * Math.PI / 360), eye = [0, 0], curl = null } = {}) {
+    setCurl(curl || {});
     const now = performance.now(), raw = now - last; last = now; if (raw < 200) { slow += raw; if (++count === 45) { if (slow / count > 23 && level < Q.length - 1) { level++; resize(w, h); } slow = count = 0; } }
-    const f = new V(focus.x, focus.y, focus.z); steady(sun, f, sunDir, 40); let L = makeLens({ T: Math.tan(camera.fov * Math.PI / 360), a: camera.aspect, c: 1 - curve, type: { round: 0, wide: 1, tall: 2 }[bow] }); if (curve) L.T = Math.min(L.T, widest(L));
+    const f = new V(focus.x, focus.y, focus.z); steady(sun, f, sunDir, 40); const L = lens = makeLens({ T: wide, a: camera.aspect, c: 1 - curve, type: { round: 0, wide: 1, tall: 2 }[bow], ex: eye[0], ey: eye[1] }); if (!isPlain(L)) L.T = Math.min(L.T, widest(L)); else if (Math.abs(Math.tan(camera.fov * Math.PI / 360) - wide) > 1e-4) { camera.fov = Math.atan(wide) * 360 / Math.PI; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld(); const far = camera.position.distanceTo(f), k = clamp(h / 2 / L.T / far * S / 60, 0.45, 1.2), r = renderer.getPixelRatio(); hatch.hGap.value = Math.max(4.2, 7 * k) * r; hatch.hWide.value = Math.max(0.7, k) * r;
-    draw(renderer, scene, camera, L, { weight: weight * Math.max(0.62, k), style: shade === 'brush' ? 1 : shade === 'tone' ? 0 : 0.5, reach: far, haze, detail: Q[level][1], edge: Q[level][2], onScale: s => { hatch.hGap.value *= s; hatch.hWide.value *= s; } });
+    draw(renderer, scene, camera, L, { weight: weight * Math.max(0.62, k), style: shade === 'brush' ? 1 : shade === 'tone' ? 0 : 0.5, reach: far, haze, detail: Q[level][1], edge: Q[level][2], finest: Q[level][3], onScale: s => { hatch.hGap.value *= s; hatch.hWide.value *= s; } });
   }
-  const p3 = new V(), project = (x, y, z) => { const v = p3.set(x, y, z).project(camera); return v.z > 1 ? null : [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h, camera.position.distanceTo(new V(x, y, z))]; };
-  return { scene, camera, renderer, add, many, toon, doll, resize, render, project, get level() { return level; } };
+  const p3 = new V();
+  /** Where a place in the world is on screen, through the same lens as the picture: [x, y, distance, pixels per metre], or null. */
+  const project = (x, y, z) => { const v = p3.set(x, y, z), far = camera.position.distanceTo(v); curlPoint(v).applyMatrix4(camera.matrixWorldInverse); if (v.z > -0.08 || Math.hypot(v.x, v.y) > -v.z * 6) return null; const [a, b] = toScreen(v.x / -v.z, v.y / -v.z, lens); return [(a + 1) / 2 * w, (1 - b) / 2 * h, far, h / 2 / lens.T / -v.z]; };
+  /** The reverse: a place on screen (-1..1, y up) -> the line of sight through it, for aiming through a bent lens. Near things only, it knows nothing of the curl. */
+  const sight = (x, y) => { const [a, b] = toPlane(x, y, lens); return { origin: camera.position.clone(), direction: new V(a, b, -1).applyQuaternion(camera.quaternion).normalize() }; };
+  return { scene, camera, renderer, add, many, toon, doll, resize, render, project, sight, get level() { return level; } };
 }

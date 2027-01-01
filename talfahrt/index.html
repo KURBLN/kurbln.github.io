@@ -47,7 +47,7 @@ body:not([data-phase=run]) :is(#hud,#bar,#hop){display:none}@media(hover:hover) 
 #title{position:fixed;left:clamp(20px,5vw,72px);top:clamp(20px,7vh,80px);width:min(430px,calc(100vw - 40px));pointer-events:none}#title button{pointer-events:auto}
 #title h1{font-size:clamp(76px,13vw,148px);margin-bottom:6px}#title p{margin:0 0 14px;font-size:18px;text-shadow:0 0 6px var(--paper),0 0 6px var(--paper)}
 #meter{position:relative;height:26px;margin:0 0 14px;width:min(340px,100%)}#meter svg{width:100%;height:100%;display:block}#needle{position:absolute;top:-7px;width:8px;height:40px;margin-left:-4px;background:var(--red);border-radius:4px 6px 3px 6px;transform:rotate(4deg)}
-#dolls{display:flex;gap:4px;margin-top:14px}#dolls button{padding:0 16px;font-weight:600}#dolls button[aria-pressed=true]{background:#1d191620}
+#picks{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:14px}:is(#dolls,.bends){display:flex;gap:2px;width:max-content;max-width:100%;border-radius:6px}:is(#dolls,.bends) button{padding:0 11px;font-size:16px;font-weight:600}#picks>*{background:#f8f3e8b8}#pause .bends{margin-top:18px}:is(#dolls,.bends) button[aria-pressed=true]{background:#1d191620}
 #how{position:fixed;left:calc(clamp(20px,5vw,72px) - 10px);bottom:14px;margin:0;padding:8px 10px;border-radius:6px;background:#f8f3e8d9;max-width:min(640px,calc(100vw - 40px));font-size:16px;text-shadow:0 0 5px var(--paper),0 0 5px var(--paper)}#how b{font-weight:600}#how .t{display:none}@media(hover:none),(pointer:coarse){#how .t{display:block}#how .k{display:none}}
 body:not([data-phase=ready]) #how{display:none}
 .panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,calc(100vw - 24px));max-height:calc(100% - 24px);overflow:auto;background:var(--snow);padding:clamp(18px,4vw,34px);border-radius:8px 22px 10px 18px;box-shadow:0 10px 50px #1d191655}
@@ -58,10 +58,10 @@ body:not([data-phase=ready]) #how{display:none}
 @media(max-width:460px){#shop{gap:6px}#shop button{padding:8px 10px}#shop strong{font-size:21px;grid-column:1/-1}#shop em{grid-column:1/-1;grid-row:auto}#shop span{font-size:14px}}
 @media(max-height:560px){#title h1{font-size:64px}#title{top:12px}.panel{padding:14px 20px}#far{font-size:60px}#shop{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
-<div id="title" hidden><h1>Talfahrt</h1><p id="best"></p><div id="meter"><svg viewBox="0 0 340 26" preserveAspectRatio="none" aria-hidden="true"><path d="M3 21C80 19 180 14 334 3c6 3 4 16-2 19C220 25 90 25 3 23Z" fill="#1d1916"/></svg><div id="needle"></div></div><button id="go" class="ink" data-t="push"></button><div id="dolls" role="group" data-t-label="doll"><button data-doll="m" data-t="him"></button><button data-doll="f" data-t="her"></button></div></div>
+<div id="title" hidden><h1>Talfahrt</h1><p id="best"></p><div id="meter"><svg viewBox="0 0 340 26" preserveAspectRatio="none" aria-hidden="true"><path d="M3 21C80 19 180 14 334 3c6 3 4 16-2 19C220 25 90 25 3 23Z" fill="#1d1916"/></svg><div id="needle"></div></div><button id="go" class="ink" data-t="push"></button><div id="picks"><div id="dolls" role="group" data-t-label="doll"><button data-doll="m" data-t="him"></button><button data-doll="f" data-t="her"></button></div><div class="bends" role="group" data-t-label="bend"></div></div></div>
 <div id="how"><div class="k" data-t="keys"></div><div class="t" data-t="touch"></div></div>
 <div id="end" class="panel" role="dialog" data-t-label="result" hidden><div id="far" class="big"></div><p id="verdict"></p><p id="facts"></p><p id="hurt"></p><div id="line"><span id="purse"></span><span id="got"></span></div><div id="shop"></div><button id="again" class="ink" data-t="again"></button></div>
-<div id="pause" class="panel" role="dialog" data-t-label="pause" hidden><h2 style="font-size:64px;margin-bottom:16px" data-t="pause"></h2><button id="resume" class="ink" data-t="resume"></button></div>
+<div id="pause" class="panel" role="dialog" data-t-label="pause" hidden><h2 style="font-size:64px;margin-bottom:16px" data-t="pause"></h2><button id="resume" class="ink" data-t="resume"></button><div class="bends" role="group" data-t-label="bend"></div></div>
 <div id="load" data-t="load">Der Berg wird gezeichnet …</div>
 <style>html[data-ready] #load{display:none}</style>
 <script type="module" src="src/main.js"></script>

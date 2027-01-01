@@ -3,11 +3,12 @@ import { createSim, STEP, UPGRADES, price } from './sim.js';
 import { createView, paintBackdrop } from './view.js';
 import { createFx } from './fx.js';
 import * as sound from './sound.js';
+import { BENDS } from './space.js';
 import { t, parts, dec, apply, swapLang, getLang } from './words.js';
 
 const $ = id => document.getElementById(id), KEY = 'talfahrt:v1', nf = { format: n => new Intl.NumberFormat(getLang() === 'de' ? 'de-DE' : 'en-GB').format(n) }, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const save = { best: 0, runs: 0, drops: 0, levels: {}, female: false, muted: false };
-try { const o = JSON.parse(localStorage.getItem(KEY)) || {}; for (const k of ['best', 'runs', 'drops']) if (Number.isFinite(o[k])) save[k] = clamp(Math.floor(o[k]), 0, 1e7); for (const k in UPGRADES) if (Number.isInteger(o.levels?.[k])) save.levels[k] = clamp(o.levels[k], 0, UPGRADES[k].max); save.female = o.female === true; save.muted = o.muted === true; } catch { /* no storage here: play without it */ }
+const save = { best: 0, runs: 0, drops: 0, levels: {}, female: false, muted: false, bend: 'curved' };
+try { const o = JSON.parse(localStorage.getItem(KEY)) || {}; for (const k of ['best', 'runs', 'drops']) if (Number.isFinite(o[k])) save[k] = clamp(Math.floor(o[k]), 0, 1e7); for (const k in UPGRADES) if (Number.isInteger(o.levels?.[k])) save.levels[k] = clamp(o.levels[k], 0, UPGRADES[k].max); save.female = o.female === true; save.muted = o.muted === true; if (Object.hasOwn(BENDS, o.bend)) save.bend = o.bend; } catch { /* no storage here: play without it */ }
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* same */ } };
 
 let sim, view, fx, phase = 'load', power = 0, swing = 0, acc = 0, last = 0, slow = 0, count = 0, ended = 0, hitAt = 0, paused = false;
@@ -87,9 +88,12 @@ const lift = e => { if (finger?.id === e.pointerId) { finger = null; input.touch
 stage.addEventListener('contextmenu', e => e.preventDefault());
 $('hop').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); if (phase === 'run') sim.state.input.jump = true; });
 $('go').onclick = launch; $('again').onclick = fresh;
-$('mute').onclick = () => { save.muted = !save.muted; sound.setMuted(save.muted); label(); keep(); }; const label = () => { apply(); bestLine(); $('mute').textContent = t(save.muted ? 'unmute' : 'mute'); for (const b of document.querySelectorAll('[data-doll]')) b.setAttribute('aria-pressed', (b.dataset.doll === 'f') === save.female); };
+$('mute').onclick = () => { save.muted = !save.muted; sound.setMuted(save.muted); label(); keep(); }; const label = () => { apply(); bestLine(); bends(); $('mute').textContent = t(save.muted ? 'unmute' : 'mute'); for (const b of document.querySelectorAll('[data-doll]')) b.setAttribute('aria-pressed', (b.dataset.doll === 'f') === save.female); };
 $('lang').onclick = () => { swapLang(); label(); if (phase === 'end') { shop(); diagnosis(); } };
 for (const b of document.querySelectorAll('[data-doll]')) b.onclick = () => { const f = b.dataset.doll === 'f'; if (f !== save.female) { save.female = f; keep(); label(); fresh(); } };
+/** The choice of perspective, on the title page and in the pause. */
+const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+function bends() { view?.bend(BENDS[save.bend], still); for (const box of document.querySelectorAll('.bends')) box.replaceChildren(...Object.keys(BENDS).map(k => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t('bend.' + k); b.dataset.bend = k; b.setAttribute('aria-pressed', k === save.bend); b.onclick = () => { save.bend = k; keep(); bends(); box.querySelector(`[data-bend=${k}]`).focus({ preventScroll: true }); if (paused) view.frame(0, {}); }; return b; })); }
 function setPaused(p) { paused = p; $('pause').hidden = !p; sound.pause(p); if (!p) last = performance.now(); }
 $('resume').onclick = () => setPaused(false); addEventListener('blur', () => { input.left = input.right = input.ball = false; }); document.addEventListener('visibilitychange', () => { if (document.hidden && phase === 'run') setPaused(true); });
 const fit = () => { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; paintBackdrop($('sky')); view.resize(w, h); fx.resize(w, h); };
@@ -98,7 +102,7 @@ const fit = () => { const w = stage.clientWidth, h = stage.clientHeight; if (!w 
 apply();
 (async () => {
   try {
-    await RAPIER.init(); view = createView($('scene')); fx = createFx($('fx'), view.project); sound.setMuted(save.muted); label(); fit(); new ResizeObserver(fit).observe(stage); fresh(); document.fonts?.load('40px "Caveat Brush"').catch(() => {}); last = performance.now(); requestAnimationFrame(tick); document.documentElement.dataset.ready = '1';
+    await RAPIER.init(); view = createView($('scene'), $('sky')); fx = createFx($('fx'), view.project); sound.setMuted(save.muted); label(); fit(); new ResizeObserver(fit).observe(stage); fresh(); document.fonts?.load('40px "Caveat Brush"').catch(() => {}); last = performance.now(); requestAnimationFrame(tick); document.documentElement.dataset.ready = '1';
     window.talfahrt = { get sim() { return sim; }, get phase() { return phase; }, view, step: n => { for (let i = 0; i < n && sim.state.phase === 'run'; i++) sim.step(); } };
   } catch (e) { console.error(e); $('load').textContent = /WebGL|context/i.test(e?.message) ? t('webgl') : t('fail'); $('load').hidden = false; }
 })();

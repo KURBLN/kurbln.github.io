@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { Figure, loft, planes } from './figure.js';
 import { hatchBody, hatch, MODES } from './hatch.js';
 import { draw, setSun, BODY } from './ink.js';
-import { makeLens } from './lens.js';
+import { makeLens, isPlain, toScreen, widest } from './lens.js';
+import { curl, setCurl, curlPoint, CURL_GLSL, PROJECT } from './curl.js';
+import { createSpace } from './space.js';
 import { fk, poseFrom, NAMES, clonePose } from './skeleton.js';
 import { rng, CHUNK, HALF, CELL } from './mountain.js';
 import { S } from './sim.js';
@@ -48,13 +50,14 @@ export function paintBackdrop(c) {
 /** Aim the sun without its shadow grid sliding over things: it moves in whole texels. */
 const LOOK = new THREE.Vector3();
 function steady(sun, focus, dir, far) { const c = sun.shadow.camera, cell = (c.right - c.left) / sun.shadow.mapSize.x, side = new THREE.Vector3(0, 1, 0).cross(dir).normalize(), up = dir.clone().cross(side), f = new THREE.Vector3().addScaledVector(side, Math.round(focus.dot(side) / cell) * cell).addScaledVector(up, Math.round(focus.dot(up) / cell) * cell).addScaledVector(dir, Math.round(focus.dot(dir) * 2) / 2); sun.target.position.copy(f); sun.position.copy(f).addScaledVector(dir, far); }
-export function createView(canvas) {
+export function createView(canvas, sky) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(52, 1, 0.25, 420), HAZE = 0.0062; scene.fog = new THREE.FogExp2(PAPER, HAZE);
   const sun = new THREE.DirectionalLight(0xffffff, Math.PI * 0.84), sunDir = new V(-0.62, 0.62, 0.3).normalize(); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03; Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 1, far: 90 }); setSun(sunDir);
   scene.add(sun, sun.target, new THREE.AmbientLight(0xffffff, Math.PI * 0.15)); hatch.hMode.value = MODES.brush; hatch.hPaper.value.set(0xffffff);
   const fig = new Figure(); fig.setTones('smooth'); fig.root.scale.setScalar(S); scene.add(fig.root);
-  const toon = o => { const m = hatchBody(new THREE.MeshToonMaterial(o)); m.gradientMap = fig.tones; return m; }, groundMat = toon({ color: SNOW }), propMat = toon({ color: 0xffffff, vertexColors: true }), tuftMat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.DoubleSide }), G = props();
+  const toon = o => { const m = hatchBody(new THREE.MeshToonMaterial(o)); m.gradientMap = fig.tones; return m; }, groundMat = toon({ color: SNOW }), propMat = toon({ color: 0xffffff, vertexColors: true }), tuftMat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.DoubleSide }), G = props(), space = createSpace(); let tilted = '', bend = 1, calm = false, lens = makeLens();
+  tuftMat.onBeforeCompile = s => { Object.assign(s.uniforms, curl); s.vertexShader = CURL_GLSL + '\n' + s.vertexShader.replace('#include <project_vertex>', PROJECT); };
   // scarf: a chain of points blown by the wind of the fall
   const LINKS = 11, REST = 0.15, chain = Array.from({ length: LINKS }, () => ({ p: new V(), o: new V() })), scarfGeo = new THREE.BufferGeometry(), sp = new Float32Array(LINKS * 2 * 3), sn = new Float32Array(LINKS * 2 * 3); { const idx = [], uv = []; for (let i = 0; i < LINKS; i++) { uv.push(0, i * 0.4, 0.3, i * 0.4); if (i) idx.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1); } scarfGeo.setIndex(idx); scarfGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3)); scarfGeo.setAttribute('normal', new THREE.BufferAttribute(sn, 3)); scarfGeo.setAttribute('hatchUv', new THREE.Float32BufferAttribute(uv, 2)); scarfGeo.setAttribute('pid', new THREE.BufferAttribute(new Float32Array(LINKS * 2).fill(9000), 1)); scarfGeo.setAttribute('jid', new THREE.BufferAttribute(new Float32Array(LINKS * 2).fill(40), 1)); }
   const scarf = new THREE.Mesh(scarfGeo, toon({ color: RED, side: THREE.DoubleSide })); scarf.frustumCulled = false; scarf.castShadow = true; scarf.layers.enable(BODY); scene.add(scarf);
@@ -74,18 +77,18 @@ export function createView(canvas) {
     const q = rng(c * 77 + 3), N = 420, tri = new Float32Array(N * 9); for (let i = 0; i < N; i++) { const x = (q() - 0.5) * 2 * HALF * 0.8, z = (c + q()) * CHUNK, y = sim.mountain.height(x, z), l = 0.05 + q() * q() * 0.22, a = (q() - 0.5) * 1.3, w = 0.006 + q() * 0.011, flat = q() < 0.5; tri.set(flat ? [x - l, y + 0.03, z, x + l, y + 0.04, z + l * 0.3 * a, x, y + 0.03 + w, z + w * 2.5] : [x - w, y - 0.05, z, x + w, y - 0.05, z, x + Math.sin(a) * l, y + l, z + 0.04], i * 9); }
     const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.BufferAttribute(tri, 3)); g.add(new THREE.Mesh(tg, tuftMat));
     for (const t of things) if (['drum', 'snowman', 'drop'].includes(t.kind) && !sim.taken.has(t.id)) { const e = mesh(G[t.kind], propMat, { ...t, y: t.y + (t.lift || 0), turn: t.kind === 'snowman' ? (t.turn - 3.14) * 0.15 : t.turn }); items.set(t.id, e); g.add(e); }
-    return g;
+    g.traverse(o => { o.frustumCulled = false; }); return g; // bent ground is not where its bounds say, see stream() for what is left out
   }
   const drop = c => { const g = drawn.get(c); scene.remove(g.group); g.group.traverse(o => { if (o.isMesh && ![...Object.values(G).flat()].includes(o.geometry)) o.geometry.dispose(); o.isInstancedMesh && o.dispose(); }); for (const id of g.ids) items.delete(id); drawn.delete(c); };
   /** Draw a little further than the physics reaches; at most one new stretch per frame while running. */
-  function stream(z, eager) { const c = Math.floor(z / CHUNK); for (let k = c - 1; k <= c + 5; k++) if (!drawn.has(k)) { const things = sim.chunks.get(k)?.things || sim.mountain.things(k), group = chunkGroup(k, things); scene.add(group); drawn.set(k, { group, ids: things.map(t => t.id) }); if (!eager) break; } for (const k of [...drawn.keys()]) if (k < c - 1 || k > c + 6) drop(k); }
+  function stream(z, eager) { const c = Math.floor(z / CHUNK); for (let k = c - 1; k <= c + 5; k++) if (!drawn.has(k)) { const things = sim.chunks.get(k)?.things || sim.mountain.things(k), group = chunkGroup(k, things); scene.add(group); drawn.set(k, { group, ids: things.map(t => t.id) }); if (!eager) break; } for (const k of [...drawn.keys()]) if (k < c - 1 || k > c + 6) drop(k); for (const [k, d] of drawn) d.group.visible = (k + 1) * CHUNK > camera.position.z - 3; }
 
   const stand = poseFrom({ pelvis: [6, 0, 0], chest: [8, 0, 0], armL: [-16, 24, 0], foreL: [24], armR: [-16, 24, 0], foreR: [24], thighL: [8, 7, 0], shinL: [12], thighR: [8, 7, 0], shinR: [12], plant: { footL: 'flat', footR: 'flat' } }), squat = poseFrom({ pelvis: [36, 0, 0], chest: [26, 0, 0], neck: [-20, 0, 0], head: [-24, 0, 0], armL: [-62, 16, 0], foreL: [18], armR: [-62, 16, 0], foreR: [18], thighL: [92, 8, 0], shinL: [104], thighR: [92, 8, 0], shinR: [104], plant: { footL: 'flat', footR: 'flat' } });
   const cam = { p: new V(), t: new V(), fov: 50, shake: 0, side: 1 }; let female = null, body = null;
   function attach(next, isFemale, record) {
     for (const k of [...drawn.keys()]) drop(k); sim = next; if (female !== isFemale) { female = isFemale; fig.build(sim.props); fig.setTones('smooth'); groundMat.gradientMap = propMat.gradientMap = scarf.material.gradientMap = fig.tones; }
     stream(0, true); flag.visible = record > 30; if (flag.visible) { const x = sim.mountain.centre(record) + 5; flag.position.set(x, sim.mountain.height(x, record), record); }
-    body = null; cam.ready = false; chain.forEach((c, i) => { c.p.set(0, 1.5, -1 - i * REST); c.o.copy(c.p); });
+    body = null; cam.ready = false; space.reset(); chain.forEach((c, i) => { c.p.set(0, 1.5, -1 - i * REST); c.o.copy(c.p); });
   }
   function drawDoll(power, ahead) {
     if (sim.state.phase === 'ready') { const P0 = clonePose(stand), k = power * power * (3 - 2 * power); P0.root.lerpVectors(stand.root, squat.root, k); for (const n of NAMES) P0.q[n].copy(stand.q[n]).slerp(squat.q[n], k); const W = fk(P0, sim.props), o = W.pelvis.p.clone(); for (const n in W) W[n].p.sub(o); body = { W, x: 0, y: sim.mountain.height(0, -0.9) + o.y * S, z: -0.9 + o.z * S, vx: 0, vy: 0, vz: 0 }; } else body = sim.skeleton(ahead);
@@ -100,26 +103,29 @@ export function createView(canvas) {
     scarfGeo.attributes.position.needsUpdate = scarfGeo.attributes.normal.needsUpdate = true;
   }
   function moveCamera(dt) {
-    const s = sim.state, b = fig.root.position, m = sim.mountain, fast = clamp(s.speed / 26, 0, 1), up = clamp(s.air / 2, 0, 1), ready = s.phase === 'ready', want = new V(), look = new V();
-    if (ready) { const tall = camera.aspect < 0.9; want.set(b.x - 2.1, b.y + 0.8, b.z - (tall ? 4.9 : 3.7)); look.set(b.x + (tall ? 0.75 : 0.95), b.y + (tall ? 0.55 : 0.1), b.z + 3.4); }
-    else { const back = 3.5 + 1.5 * fast + 1.3 * up; want.set(b.x - 1.15 - body.vx * 0.1, b.y + 1.75 + 0.8 * fast + 0.6 * up, b.z - back); look.set(b.x + body.vx * 0.14, b.y - 0.15 - 0.9 * up, b.z + 2.6 + 2.4 * fast); }
+    const s = sim.state, l = space.update(dt, s, body.vx, { portrait: camera.aspect < 0.9, bend, calm }), b = fig.root.position, m = sim.mountain, fast = clamp(s.speed / 26, 0, 1), up = clamp(s.air / 2, 0, 1), ready = s.phase === 'ready', want = new V(), look = new V();
+    if (ready) { const tall = camera.aspect < 0.9; want.set(b.x - 2.1 * l.near, b.y + 0.8, b.z - (tall ? 4.9 : 3.7) * l.near); look.set(b.x + (tall ? 0.75 : 0.95), b.y + (tall ? 0.55 : 0.1), b.z + 3.4); }
+    else { const back = (3.5 + 1.5 * fast + 1.3 * up) * l.near; want.set(b.x - 1.15 * l.near - body.vx * 0.1, b.y + (1.75 + 0.8 * fast + 0.6 * up) * (0.5 + 0.5 * l.near), b.z - back); look.set(b.x + body.vx * 0.14, b.y - 0.15 - 0.9 * up, b.z + 2.6 + 2.4 * fast); }
     want.y = Math.max(want.y, m.height(want.x, want.z) + (ready ? 0.7 : 1.1));
     const k = cam.ready ? 1 - Math.exp(-dt * (s.time < 1 ? 3.2 : 7)) : 1; if (cam.ready) { cam.p.x += body.vx * dt * 0.75; cam.p.y += body.vy * dt * 0.75; cam.p.z += body.vz * dt * 0.8; cam.t.x += body.vx * dt * 0.8; cam.t.y += body.vy * dt * 0.8; cam.t.z += body.vz * dt * 0.8; } cam.p.lerp(want, k); cam.t.lerp(look, k); cam.ready = true; cam.p.y = Math.max(cam.p.y, m.height(cam.p.x, cam.p.z) + 0.7);
     cam.fov = lerp(cam.fov, ready ? 44 : 54 + 17 * fast, 1 - Math.exp(-dt * 3)); cam.shake *= Math.exp(-dt * 7); const j = cam.shake, t = performance.now();
-    camera.position.copy(cam.p); camera.lookAt(cam.t); camera.position.x += Math.sin(t * 0.071) * j; camera.position.y += Math.sin(t * 0.093) * j; camera.fov = cam.fov * (camera.aspect < 0.8 ? 1.22 : 1); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    camera.position.copy(cam.p); camera.lookAt(cam.t); if (l.roll) camera.rotateZ(l.roll); camera.position.x += Math.sin(t * 0.071) * j; camera.position.y += Math.sin(t * 0.093) * j; camera.fov = cam.fov * (camera.aspect < 0.8 ? 1.22 : 1); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    lens = makeLens({ T: Math.tan(camera.fov * Math.PI / 360) * l.wide, a: camera.aspect, c: 1 - l.curve, ex: l.ex, ey: l.ey }); if (!isPlain(lens)) lens.T = Math.min(lens.T, widest(lens)); setCurl({ x: b.x, y: b.y - 0.9, z: b.z, flat: ready ? 2.2 : 9, bend: l.bend, turn: l.turn });
+    const way = `rotate(${l.roll.toFixed(3)}rad) scale(${(1 + Math.abs(l.roll) * Math.max(camera.aspect, 1 / camera.aspect)).toFixed(3)})`; if (sky && way !== tilted) sky.style.transform = tilted = way; // the painted range leans along
   }
-  const Q0 = [{ ratio: 1.5, detail: 1.5, edge: 1.25 }, { ratio: 1.25, detail: 1.25, edge: 1 }, { ratio: 1, detail: 1.2, edge: 1 }, { ratio: 0.8, detail: 1, edge: 1 }, { ratio: 0.62, detail: 1, edge: 1 }]; let level = 0, W0 = 0, H0 = 0;
+  const Q0 = [{ ratio: 1.5, detail: 1.5, edge: 1.25, finest: 1.75 }, { ratio: 1.25, detail: 1.25, edge: 1, finest: 1.6 }, { ratio: 1, detail: 1.2, edge: 1, finest: 1.5 }, { ratio: 0.8, detail: 1, edge: 1, finest: 1.4 }, { ratio: 0.62, detail: 1, edge: 1, finest: 1.3 }]; let level = 0, W0 = 0, H0 = 0;
   function resize(w, h) { W0 = w; H0 = h; renderer.setPixelRatio(Math.min(devicePixelRatio, Q0[level].ratio)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
   function frame(dt, { power = 0, ahead = 0 } = {}) {
     drawDoll(power, ahead); stream(body.z, false); drawScarf(dt); moveCamera(dt);
     const t = performance.now() / 1000; for (const e of items.values()) if (e.geometry === G.drop) { e.rotation.y = t * 2.4; e.scale.setScalar(1 + 0.08 * Math.sin(t * 5 + e.position.z)); }
     steady(sun, LOOK.set(body.x, body.y, body.z + 5), sunDir, 40);
-    const far = camera.position.distanceTo(fig.root.position), per = H0 / 2 / Math.tan(camera.fov * Math.PI / 360) / far * S, k = clamp(per / 60, 0.45, 1.2), r = renderer.getPixelRatio(); hatch.hGap.value = Math.max(4.2, 7 * k) * r; hatch.hWide.value = Math.max(0.7, k) * r;
-    draw(renderer, scene, camera, makeLens({ T: Math.tan(camera.fov * Math.PI / 360), a: camera.aspect }), { weight: 1.55 * Math.max(0.62, k), style: 1, reach: far, haze: HAZE, detail: Q0[level].detail, edge: Q0[level].edge });
+    const far = camera.position.distanceTo(fig.root.position), per = H0 / 2 / lens.T / far * S, k = clamp(per / 60, 0.45, 1.2), r = renderer.getPixelRatio(); hatch.hGap.value = Math.max(4.2, 7 * k) * r; hatch.hWide.value = Math.max(0.7, k) * r;
+    draw(renderer, scene, camera, lens, { weight: 1.55 * Math.max(0.62, k), style: 1, reach: far, haze: HAZE, detail: Q0[level].detail, edge: Q0[level].edge, finest: Q0[level].finest, onScale: s => { hatch.hGap.value *= s; hatch.hWide.value *= s; } });
   }
   return {
-    attach, frame, resize, camera, fig, shake: v => { cam.shake = Math.min(0.35, cam.shake + v); }, take: id => { const e = items.get(id); if (e) e.visible = false; }, pop: id => { const e = items.get(id); if (e) { e.scale.y = 0.6; setTimeout(() => { e.scale.y = 1; }, 90); } },
+    attach, frame, resize, camera, fig, shake: v => { cam.shake = Math.min(0.35, cam.shake + v); space.hit(v * 2.4); }, bend: (how, still) => { bend = how; calm = still; }, space, take: id => { const e = items.get(id); if (e) e.visible = false; }, pop: id => { const e = items.get(id); if (e) { e.scale.y = 0.6; setTimeout(() => { e.scale.y = 1; }, 90); } },
     slower: () => { if (level < Q0.length - 1) { level++; resize(W0, H0); return true; } return false; }, get level() { return level; }, get body() { return body; }, renderer,
-    project: (x, y, z) => { const v = K.set(x, y, z).project(camera); return v.z > 1 ? null : [(v.x + 1) / 2 * W0, (1 - v.y) / 2 * H0, camera.position.distanceTo(P.set(x, y, z))]; },
+    /** Where a place in the world is on screen, through the same bend as the picture: [x, y, distance, pixels per metre], or null. */
+    project: (x, y, z) => { const v = K.set(x, y, z), far = camera.position.distanceTo(v); curlPoint(v).applyMatrix4(camera.matrixWorldInverse); if (v.z > -0.08 || Math.hypot(v.x, v.y) > -v.z * 6) return null; const [a, b] = toScreen(v.x / -v.z, v.y / -v.z, lens); return [(a + 1) / 2 * W0, (1 - b) / 2 * H0, far, H0 / 2 / lens.T / -v.z]; },
   };
 }
