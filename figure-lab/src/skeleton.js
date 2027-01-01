@@ -35,10 +35,10 @@ export const SLIDERS = {
   limb: [['Swing forward', -70, 180], ['Raise outward', -45, 120], ['Roll inward', -90, 90]],
   elbow: [['Bend', 0, 150]],
   knee: [['Bend', 0, 150]],
-  hand: [['Curl to palm', -75, 80], ['Side to side', -30, 30], ['Twist', -120, 120]],
+  hand: [['Curl to palm', -90, 80], ['Side to side', -30, 30], ['Twist', -120, 120]],
   foot: [['Point toes', -30, 60], ['Roll outward', -30, 30], ['Turn out', -40, 40]],
 };
-const ORDER = { mass: 'YXZ', limb: 'XZY', elbow: 'XZY', knee: 'XZY', hand: 'ZXY', foot: 'YXZ' };
+const ORDER = { mass: 'YXZ', limb: 'XZY', elbow: 'XZY', knee: 'XZY', hand: 'YXZ', foot: 'YXZ' };
 
 /** Slider degrees -> local rotation. */
 export function toQuat(name, v) {
@@ -76,7 +76,7 @@ export function poseFrom(def, p = PROPS) {
   }
   if (def.plant) settle(P, p, def.plant, low);
   if (def.floor) { const o = P.root; for (const [n, [x, z]] of Object.entries(def.floor)) reach(P, p, n, new V(o.x + x * p.shoulders, 0.13, o.z + z)); } // counted from the pelvis
-  for (const n of low) press(P, p, n); touch();
+  for (const n of low) press(P, p, n); touch(); for (const [n, [on]] of Object.entries(def.touch || {})) lay(P, p, n, on); for (const [n, [way, curl]] of Object.entries(def.palm || {})) face(P, p, n, way, curl);
   if (def.air) P.root.y += def.air;
   return P;
 }
@@ -84,6 +84,21 @@ export function poseFrom(def, p = PROPS) {
 /** A spot on a block, moved with the proportions so that a hand on the hip stays on the hip. */
 function touchPoint(w, on, [x, y, z], p) { const b = on === 'chest' ? [p.shoulders, p.torso] : on === 'pelvis' ? [p.hips, 1] : on === 'head' ? [p.head, p.head] : [1, p.legs]; return new V(x * b[0], y * b[1], z * (on === 'head' ? p.head : 0.5 + p.bulk / 2)).applyQuaternion(w.q).add(w.p); }
 
+/** Turn a hand that touches something so that its palm lies on it, or faces the other hand when both hold the same thing. */
+function lay(P, p, n, on) {
+  const W = fk(P, p), s = JOINTS[n].side, o = n === 'handL' ? 'handR' : 'handL', fore = W[JOINTS[n].parent].q, F = new V(0, -1, 0).applyQuaternion(fore), h = W[n].p.clone().addScaledVector(F, 0.32), local2 = (b, y) => new V(0, y, 0).applyQuaternion(W[b].q).add(W[b].p);
+  const line = { chest: [0.3, 1.35], pelvis: [-0.1, 0.45], head: [0.1, 0.5] }[on.replace(/[LR]$/, '')] || [0, on.startsWith('thigh') ? -1.85 : -1.75], a = local2(on, line[0]), b = local2(on, line[1]), ab = b.clone().sub(a), c = a.clone().addScaledVector(ab, MathUtils.clamp(h.clone().sub(a).dot(ab) / ab.lengthSq(), 0, 1));
+  const size = { chest: 0.62, pelvis: 0.6, head: 0.5 }[on] || 0.34, both = W[o].p.distanceTo(W[n].p) < 0.62 && W[n].p.distanceTo(c) > size + 0.22;
+  const to = (both ? W[o].p.clone().addScaledVector(new V(0, -1, 0).applyQuaternion(W[JOINTS[o].parent].q), 0.32) : c).sub(h).normalize(), l = to.clone().applyQuaternion(fore.clone().invert()), r = Math.hypot(l.x, l.z);
+  let twist = r > 0.2 ? s * Math.atan2(s * l.z, -s * l.x) * R : 45; if (twist < -150) twist += 360; twist = MathUtils.clamp(twist, -95, 110);
+  const t = s * twist / R, N = new V(-s * Math.cos(t), 0, s * Math.sin(t)), along = -l.y, into = Math.max(0.05, l.dot(N)), curl = MathUtils.clamp(Math.atan2(-along, into) * R, -70, 60);
+  P.q[n] = toQuat(n, [curl, 0, twist]);
+}
+/** Turn the forearm until the palm looks the way asked for: U, D up and down in the room; F, B, I, O front, back, inward, outward of the trunk. */
+function face(P, p, n, way, curl) {
+  const W = fk(P, p), s = JOINTS[n].side, d = { U: [0, 1, 0], D: [0, -1, 0], F: [0, 0, 1], B: [0, 0, -1], I: [-s, 0, 0], O: [s, 0, 0] }[way], v = new V(...d); if (!'UD'.includes(way)) v.applyQuaternion(W.chest.q);
+  const l = v.applyQuaternion(W[JOINTS[n].parent].q.clone().invert()); let twist = s * Math.atan2(s * l.z, -s * l.x) * R; if (twist < -150) twist += 360; P.q[n] = toQuat(n, [curl, 0, MathUtils.clamp(twist, -110, 110)]);
+}
 /** Lay a hand that stands on the floor flat, palm down, fingers ahead, or backwards when it props the body up from behind. */
 function press(P, p, n) {
   const W = fk(P, p), s = JOINTS[n].side, c = W.chest.q, w = W[n].p; if (w.y > 0.4) return;
@@ -125,6 +140,9 @@ function settle(P, p, plant, low0 = []) {
     dropToFloor(P, p, low0);
   }
   set(); if (!sit) dropToFloor(P, p, low0);
+  for (const n of ['footL', 'footR']) if (ends[n]) { // the knee has settled: point the toes after it once more, on the spot
+    const W = fk(P, p), x = new V(1, 0, 0).applyQuaternion(W[JOINTS[n].parent].q), e = new Euler().setFromQuaternion(W[n].q, 'YXZ'); P.q[n] = local(W[JOINTS[n].parent].q, new Q().setFromEuler(new Euler(e.x, Math.atan2(-x.z, x.x) + JOINTS[n].side * turn[n], 0, 'YXZ')));
+  }
   const c = centreOfMass(fk(P, p)); P.root.x -= c.x; P.root.z -= c.z;
 }
 

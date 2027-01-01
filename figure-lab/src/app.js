@@ -52,7 +52,7 @@ const setLine = (l, pts) => { l.geometry.dispose(); l.geometry = new LineSegment
 const saved = store.get();
 let props = S.cleanProps(saved.props), pose = S.unpackPose(saved.pose) || S.poseFrom(POSES.Contrapposto, props), chosen = 'chest';
 let library = (Array.isArray(saved.library) ? saved.library : []).filter(x => S.unpackPose(x?.pose)).map(x => ({ name: String(x.name || 'Pose').slice(0, 40), pose: x.pose, props: S.cleanProps(x.props), cam: cleanCam(x.cam), thumb: /^data:image\/jpeg;base64,[\w+/=]+$/.test(x.thumb) ? x.thumb : '' }));
-const view = { laz: -48, lel: 46, lens: 50, tones: 3, paper: 'Toned', axes: false, ghost: false, plumb: false, grid: false, notes: true, cast: true, handles: true, line: 1.5, shade: 'tone', gap: 6, curve: 0, bow: 'round', ex: 0, ey: 0, keep: true, room: false, stage: 5, walk: 'Normal', pace: 100 };
+const view = { laz: -48, lel: 46, lens: 50, tones: 3, paper: 'Toned', axes: false, ghost: false, plumb: false, grid: false, notes: true, cast: true, handles: true, line: 1.5, shade: 'tone', gap: 6, curve: 0, bow: 'round', ex: 0, ey: 0, keep: true, room: false, stage: 5, walk: 'Normal', pace: 100, flow: true };
 for (const k in view) if (typeof saved.view?.[k] === typeof view[k]) view[k] = saved.view[k];
 view.lens = clamp(view.lens, 10, 135); view.curve = clamp(view.curve, 0, 100); view.ex = clamp(view.ex, -0.8, 0.8); view.ey = clamp(view.ey, -0.8, 0.8); if (!Object.hasOwn(TYPES, view.bow)) view.bow = 'round'; view.line = clamp(view.line, 0.5, 4); view.gap = clamp(view.gap, 3, 14); if (!Object.hasOwn(MODES, view.shade)) view.shade = 'tone'; view.stage = clamp(Math.round(view.stage), 1, 5); if (![2, 3, 5].includes(view.tones)) view.tones = 3; if (!Object.hasOwn(PAPERS, view.paper)) view.paper = 'Toned'; if (!Object.hasOwn(WALKS, view.walk)) view.walk = 'Normal'; view.pace = clamp(view.pace, 10, 200);
 const pace = { on: false, play: false, t: 0, way: 0, last: 0 }; // the walk cycle: on while the figure is taken from it
@@ -158,10 +158,10 @@ new ResizeObserver(() => { const w = stage.clientWidth, h = stage.clientHeight; 
 
 /* ---------- gliding from pose to pose ---------- */
 // The new pose counts at once, for saving and undo. Only the picture takes its time, and any touch brings it to the end.
-const calm = matchMedia('(prefers-reduced-motion:reduce)'); let glideOn = null;
+let glideOn = null;
 /** Run a change of pose and let the figure and the camera flow into it. */
-function glide(change, secs = 0.7) {
-  const from = glideOn?.shown || S.clonePose(pose), eyeAt = camera.position.clone(), to = orbit.target.clone(); glideOn = null; change(); if (calm.matches || drill || inPhoto || !booted) return;
+function glide(change, secs = 0.9) {
+  const from = glideOn?.shown || S.clonePose(pose), eyeAt = camera.position.clone(), to = orbit.target.clone(); glideOn = null; change(); if (!view.flow || drill || inPhoto || !booted) return;
   glideOn = { from, shown: from, eyeAt, to, endEye: camera.position.clone(), endTo: orbit.target.clone(), t: 0, last: null, secs }; camera.position.copy(eyeAt); orbit.target.copy(to); dirty = true;
 }
 function show(P) { const real = pose; pose = P; W = S.fk(P, props); fig.pose(W, P, props); showRings(); helpers(); pose = real; }
@@ -292,6 +292,7 @@ $('find').oninput = e => { // finds the name in either language, or the kind
   const q = plain(e.target.value.trim()); if (!q) { markGroup(group); showGroup(group); return; } markGroup(null);
   const hits = Object.entries(GROUPS).flatMap(([g, l]) => l.filter(k => [k, tr(k), g, tr(g)].some(x => plain(x).includes(q)))); $('presets').replaceChildren(...hits.slice(0, 60).map(k => tile(k, S.poseFrom(POSES[k]), S.PROPS, () => usePose(k)))); if (!hits.length) $('presets').append(el('p', { className: 'none', textContent: tr('No pose by that name. Try another word.') }));
 };
+$('flow').checked = view.flow; $('flow').onchange = e => { view.flow = e.target.checked; settle(); persist(); };
 $('surprise').onclick = () => { const all = Object.keys(POSES); let k; do k = all[Math.floor(Math.random() * all.length)]; while (k === lastPick); lastPick = k; usePose(k); say(tr(k)); };
 
 /* ---------- walk cycle ---------- */
