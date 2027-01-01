@@ -5,7 +5,8 @@ import { LineSegmentsGeometry } from '../lib/LineSegmentsGeometry.js';
 import { LineMaterial } from '../lib/LineMaterial.js';
 import { OBJExporter } from '../lib/OBJExporter.js';
 import * as S from './skeleton.js';
-import { POSES } from './poses.js';
+import { POSES, GROUPS } from './poses.js';
+import { walk, travel, WALKS, KEYS, keyAt } from './walk.js';
 import { Figure } from './figure.js';
 import { TYPES, makeLens, isPlain, toPlane, widest, viewAngle } from './lens.js';
 import { draw, setSun, OVER } from './ink.js';
@@ -51,18 +52,19 @@ const setLine = (l, pts) => { l.geometry.dispose(); l.geometry = new LineSegment
 const saved = store.get();
 let props = S.cleanProps(saved.props), pose = S.unpackPose(saved.pose) || S.poseFrom(POSES.Contrapposto, props), chosen = 'chest';
 let library = (Array.isArray(saved.library) ? saved.library : []).filter(x => S.unpackPose(x?.pose)).map(x => ({ name: String(x.name || 'Pose').slice(0, 40), pose: x.pose, props: S.cleanProps(x.props), cam: cleanCam(x.cam), thumb: /^data:image\/jpeg;base64,[\w+/=]+$/.test(x.thumb) ? x.thumb : '' }));
-const view = { laz: -48, lel: 46, lens: 50, tones: 3, paper: 'Toned', axes: false, ghost: false, plumb: false, grid: false, notes: true, cast: true, handles: true, line: 1.5, shade: 'tone', gap: 6, curve: 0, bow: 'round', ex: 0, ey: 0, keep: true, room: false, stage: 5 };
+const view = { laz: -48, lel: 46, lens: 50, tones: 3, paper: 'Toned', axes: false, ghost: false, plumb: false, grid: false, notes: true, cast: true, handles: true, line: 1.5, shade: 'tone', gap: 6, curve: 0, bow: 'round', ex: 0, ey: 0, keep: true, room: false, stage: 5, walk: 'Normal', pace: 100 };
 for (const k in view) if (typeof saved.view?.[k] === typeof view[k]) view[k] = saved.view[k];
-view.lens = clamp(view.lens, 10, 135); view.curve = clamp(view.curve, 0, 100); view.ex = clamp(view.ex, -0.8, 0.8); view.ey = clamp(view.ey, -0.8, 0.8); if (!Object.hasOwn(TYPES, view.bow)) view.bow = 'round'; view.line = clamp(view.line, 0.5, 4); view.gap = clamp(view.gap, 3, 14); if (!Object.hasOwn(MODES, view.shade)) view.shade = 'tone'; view.stage = clamp(Math.round(view.stage), 1, 5); if (![2, 3, 5].includes(view.tones)) view.tones = 3; if (!Object.hasOwn(PAPERS, view.paper)) view.paper = 'Toned';
+view.lens = clamp(view.lens, 10, 135); view.curve = clamp(view.curve, 0, 100); view.ex = clamp(view.ex, -0.8, 0.8); view.ey = clamp(view.ey, -0.8, 0.8); if (!Object.hasOwn(TYPES, view.bow)) view.bow = 'round'; view.line = clamp(view.line, 0.5, 4); view.gap = clamp(view.gap, 3, 14); if (!Object.hasOwn(MODES, view.shade)) view.shade = 'tone'; view.stage = clamp(Math.round(view.stage), 1, 5); if (![2, 3, 5].includes(view.tones)) view.tones = 3; if (!Object.hasOwn(PAPERS, view.paper)) view.paper = 'Toned'; if (!Object.hasOwn(WALKS, view.walk)) view.walk = 'Normal'; view.pace = clamp(view.pace, 10, 200);
+const pace = { on: false, play: false, t: 0, way: 0, last: 0 }; // the walk cycle: on while the figure is taken from it
 let past = [], future = [], shot = null, inPhoto = false, W, dirty = true, saveT;
 
 function cleanCam(c) { return c && [c.p, c.t].every(a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite)) && Number.isFinite(c.fov) ? c : null; }
 const snap = () => JSON.stringify({ pose: S.packPose(pose), props });
 const persist = () => { clearTimeout(saveT); saveT = setTimeout(() => store.set({ pose: S.packPose(pose), props, view, library, cam: camState() }), 400); };
 const camState = () => ({ p: camera.position.toArray(), t: orbit.target.toArray(), fov: camera.fov });
-function remember() { past.push(snap()); if (past.length > 100) past.shift(); future = []; history(); }
+function remember() { halt(); past.push(snap()); if (past.length > 100) past.shift(); future = []; history(); }
 function history() { $('undo').disabled = !past.length; $('redo').disabled = !future.length; }
-function travel(from, to) { if (!from.length) return; to.push(snap()); const s = JSON.parse(from.pop()); pose = S.unpackPose(s.pose); const same = JSON.stringify(s.props) === JSON.stringify(props); props = S.cleanProps(s.props); if (!same) fig.build(props); update(); history(); }
+function goBack(from, to) { if (!from.length) return; halt(); to.push(snap()); const s = JSON.parse(from.pop()); pose = S.unpackPose(s.pose); const same = JSON.stringify(s.props) === JSON.stringify(props); props = S.cleanProps(s.props); if (!same) fig.build(props); update(); history(); }
 
 /* ---------- figure update ---------- */
 function update() { W = S.fk(pose, props); fig.pose(W, pose, props); showRings(); helpers(); readings(); sliders(); dirty = true; persist(); }
@@ -77,7 +79,7 @@ function helpers() {
   const c = b.com, f = c.clone().setY(0.01), x = 0.14, ring = b.base.map(([X, Z]) => new V(X, 0.01, Z));
   setLine(plumb, [c, f, new V(f.x - x, 0.01, f.z), new V(f.x + x, 0.01, f.z), new V(f.x, 0.01, f.z - x), new V(f.x, 0.01, f.z + x), ...ring.flatMap((p, i) => [p, ring[(i + 1) % ring.length]])]);
   // follow the figure so the shadow never clips
-  sun.target.position.set(W.pelvis.p.x, 3, W.pelvis.p.z); light(); looks();
+  if (pace.on) sun.target.position.set(0, 3, 0); else sun.target.position.set(W.pelvis.p.x, 3, W.pelvis.p.z); light(); looks();
 }
 function looks() {
   const st = view.stage; fig.ghost = view.ghost; fig.show(st);
@@ -87,7 +89,7 @@ function looks() {
 function light() { const a = view.laz * D, e = view.lel * D; setSun(new V(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e))); sun.position.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(18).add(sun.target.position); bounce.target.position.copy(sun.target.position); bounce.position.set(-Math.sin(a + 0.5), 0.15, -Math.cos(a + 0.5)).multiplyScalar(10).add(sun.target.position); dirty = true; }
 
 function readings() {
-  const box = $('read'); if (!view.notes || drill) { box.replaceChildren(); return; }
+  const box = $('read'); if (!view.notes || drill) { box.replaceChildren(); return; } if (pace.on) { const k = keyAt(pace.t); if (box.dataset.key !== k) { box.replaceChildren(el('p', {}, el('b', { textContent: tr('Walk cycle') }), tr(k)), el('p', { id: 'short' })); box.dataset.key = k; } return; } delete box.dataset.key;
   const b = S.balance(pose, props), w = S.wedge(W, props), line = (h, t) => el('p', {}, el('b', { textContent: tr(h) }), tr(t));
   const dec = x => x.toFixed(1).replace('.', lang === 'de' ? ',' : '.'), heads = x => tr(x.toFixed(1) === '1.0' ? 'Weight falls {n} head outside the base.' : 'Weight falls {n} heads outside the base.', { n: dec(x) });
   const weight = b.left == null ? 'Weight is off the feet.' : b.left > 0.62 ? tr('Weight on the left foot, {n}%.', { n: Math.round(b.left * 100) }) : b.left < 0.38 ? tr('Weight on the right foot, {n}%.', { n: Math.round(100 - b.left * 100) }) : 'Weight shared between the feet.';
@@ -148,7 +150,7 @@ function render() {
   rings.update(cam, h); draw(renderer, scene, cam, rings.lens, { weight: view.line * k * (brush ? 0.95 : 1), fade: clamp(k * 1.25, 0.3, 1), style: brush ? 1 : view.shade === 'tone' ? 0 : 0.5, reach: camera.position.distanceTo(W ? W.pelvis.p : orbit.target), onScale: f => { hatch.hGap.value *= f; hatch.hWide.value *= f; } });
 }
 let lastShort = 0, booted = false;
-function paint(t = 0) { if (dirty) { dirty = false; render(); if (t - lastShort > 120) { lastShort = t; if (W) shortening(); } } }
+function paint(t = 0) { stride(t); if (dirty) { dirty = false; render(); if (t - lastShort > 120) { lastShort = t; if (W) shortening(); } } }
 renderer.setAnimationLoop(paint);
 orbit.addEventListener('change', () => { dirty = true; if (booted) farUi(); }); orbit.addEventListener('start', leavePhoto); orbit.addEventListener('end', () => { shortening(); persist(); });
 canvas.addEventListener('keydown', e => { if (e.key.startsWith('Arrow')) { e.preventDefault(); const o = camera.position.clone().sub(orbit.target), s = new THREE.Spherical().setFromVector3(o); leavePhoto(); if (e.key === 'ArrowLeft') s.theta -= 0.12; if (e.key === 'ArrowRight') s.theta += 0.12; if (e.key === 'ArrowUp') s.phi -= 0.08; if (e.key === 'ArrowDown') s.phi += 0.08; s.makeSafe(); camera.position.copy(orbit.target).add(o.setFromSpherical(s)); orbit.update(); shortening(); e.stopImmediatePropagation(); } }, true);
@@ -158,8 +160,8 @@ new ResizeObserver(() => { const w = stage.clientWidth, h = stage.clientHeight; 
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(); let grab = null;
 const aimRay = e => { const r = canvas.getBoundingClientRect(); const c = eye(), L = rings.lens, [X, Y] = toPlane((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2, L); ndc.set(X / (L.T * L.a), Y / L.T); ray.setFromCamera(ndc, c); };
 canvas.addEventListener('pointerdown', e => {
-  if (e.button || grab || drill) return; const r = ringAt(e); if (r) { e.stopImmediatePropagation(); startRing(e, r); return; } aimRay(e); const hit = ray.intersectObjects(fig.meshes().filter(m => m.visible), false)[0];
-  if (!hit) { pickBlock(false); return; } e.stopImmediatePropagation(); const n = hit.object.userData.joint; choose(n); try { canvas.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
+  if (e.button || grab || drill) return; const r = ringAt(e); if (r) { halt(); e.stopImmediatePropagation(); startRing(e, r); return; } aimRay(e); const hit = ray.intersectObjects(fig.meshes().filter(m => m.visible), false)[0];
+  if (!hit) { pickBlock(false); return; } halt(); e.stopImmediatePropagation(); const n = hit.object.userData.joint; choose(n); try { canvas.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
   grab = { id: e.pointerId, n, at: hit.point.clone(), from: S.clonePose(pose), W, moved: false, x: e.clientX, y: e.clientY };
   plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(new V()), hit.point);
 }, true);
@@ -254,13 +256,45 @@ choice('tones', [[2, '2 values'], [3, '3 values'], [5, '5 values']], view.tones,
 const paper = v => { view.paper = v; stage.style.background = PAPERS[v]; document.body.classList.toggle('night', v === 'Charcoal'); fig.ghostMat.color.set(v === 'Charcoal' ? 0xffffff : 0x1b1a18); gesture.material.color.set(v === 'Charcoal' ? 0x78a6ff : 0x1f57c4); looks(); persist(); };
 choice('papers', Object.keys(PAPERS).map(k => [k, k]), view.paper, paper);
 $('views').append(...[['Front', 0, 4], ['Three-quarter', 38, 8], ['Side', 90, 4], ['Back', 180, 4], ["Worm's-eye", 25, -14], ["Bird's-eye", 30, 58]].map(([t, a, e]) => el('button', { textContent: tr(t), onclick: () => { frame(a, e); shortening(); persist(); } })));
-$('presets').append(...Object.keys(POSES).map(k => el('button', { textContent: tr(k), onclick: () => { remember(); pose = S.poseFrom(POSES[k], props); leavePhoto(); update(); keepAngle(); } })));
+/** A small drawing of a pose: the far limbs lighter, the trunk as one block. */
+function sketch(P, p, az = 38) {
+  const X = S.fk(P, p), c = Math.cos(az * D), s = Math.sin(az * D), at = v => [v.x * c - v.z * s, -v.y], on = (n, x, y, z) => at(new V(x, y, z).applyQuaternion(X[n].q).add(X[n].p)), deep = n => X[n].p.x * s + X[n].p.z * c;
+  const limb = k => [['arm', 'fore', 'hand', -0.55], ['thigh', 'shin', 'foot', 0]].map(([a, b, e, tip]) => [at(X[a + k].p), at(X[b + k].p), at(X[e + k].p), e === 'foot' ? on('foot' + k, 0, -0.2, 0.7) : on('hand' + k, 0, tip, 0)]), far = deep('armL') + deep('thighL') < deep('armR') + deep('thighR') ? 'L' : 'R';
+  const w = p.shoulders * 0.72, trunk = [on('chest', w, 1.4, 0), on('chest', -w, 1.4, 0), on('chest', -0.5, 0.2, 0), on('pelvis', -0.5, 0, 0), on('pelvis', 0.5, 0, 0), on('chest', 0.5, 0.2, 0)], head = on('head', 0, 0.3, 0.05), all = [...limb('L'), ...limb('R')].flat().concat(trunk, [[head[0], head[1] - 0.5], [head[0] - 0.4, head[1]], [head[0] + 0.4, head[1]]]);
+  const lo = i => Math.min(...all.map(q => q[i])) - 0.2, hi = i => Math.max(...all.map(q => q[i])) + 0.2, size = Math.max(hi(1) - lo(1), (hi(0) - lo(0)) * 1.05, 5.4), f = q => q.map(v => v.toFixed(2)).join(), svg = (tag, a, ...kids) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in a) e.setAttribute(k, a[k]); e.append(...kids); return e; };
+  const lines = (k, o) => limb(k).map(q => svg('polyline', { points: q.map(f).join(' '), fill: 'none', 'stroke-width': 0.34, opacity: o }));
+  return svg('svg', { viewBox: [(lo(0) + hi(0) - size) / 2, hi(1) - size, size, size].map(v => v.toFixed(2)).join(' '), stroke: 'currentColor', fill: 'currentColor', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, ...lines(far, 0.45), svg('polygon', { points: trunk.map(f).join(' '), 'stroke-width': 0.2 }), svg('polyline', { points: `${f(at(X.neck.p))} ${f(head)}`, 'stroke-width': 0.3 }), svg('ellipse', { cx: head[0].toFixed(2), cy: head[1].toFixed(2), rx: 0.34, ry: 0.44, stroke: 'none' }), ...lines(far === 'L' ? 'R' : 'L', 1));
+}
+const tile = (name, P, p, pick) => el('button', { onclick: pick }, sketch(P, p), el('span', { textContent: tr(name) }));
+function usePose(k) { remember(); pose = S.poseFrom(POSES[k], props); leavePhoto(); update(); keepAngle(); }
+function showGroup(g) { $('presets').replaceChildren(...GROUPS[g].map(k => tile(k, S.poseFrom(POSES[k]), S.PROPS, () => usePose(k)))); }
+choice('groups', Object.keys(GROUPS).map(g => [g, g]), 'Standing', showGroup); showGroup('Standing');
+
+/* ---------- walk cycle ---------- */
+function halt() { // whatever changes the pose ends the walk; the figure keeps the moment it was in
+  if (!pace.on) return; pace.on = pace.play = false; grid.position.z = 0; $('phases').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', false)); walkUi(); update();
+}
+function walkUi() { $('play').textContent = tr(pace.play ? 'Pause' : 'Play'); $('play').setAttribute('aria-pressed', pace.play); $('phase').value = pace.t * 100; $('o-phase').textContent = Math.round(pace.t * 100) + '%'; $('o-pace').textContent = Math.round(view.pace) + '%'; }
+function showStep() { // one moment of the walk, without the work a lasting pose needs
+  pose = walk(view.walk, pace.t, props); W = S.fk(pose, props); fig.pose(W, pose, props); const gone = pace.t * travel(view.walk, props); grid.position.z = view.room ? 0 : -((pace.way + gone) % 4); showRings(); helpers(); readings(); walkUi(); dirty = true;
+}
+function enter() { if (pace.on) return; remember(); leavePhoto(); pickBlock(false); pace.on = true; pace.way = 0; pose = walk(view.walk, 0, props); W = S.fk(pose, props); keepAngle(); }
+function goTo(t) { enter(); pace.play = false; pace.t = t; showStep(); sliders(); persist(); $('phases').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', Math.abs(b.dataset.t - t) < 1e-6)); }
+function stride(t) {
+  const dt = Math.min(0.1, (t - pace.last) / 1000); pace.last = t; if (!pace.play || !(dt > 0)) return;
+  const n = pace.t + dt / WALKS[view.walk].secs * view.pace / 100; if (n >= 1) pace.way += travel(view.walk, props) * Math.floor(n); pace.t = n % 1; showStep();
+}
+$('play').onclick = () => { if (pace.play) { pace.play = false; showStep(); sliders(); persist(); return; } enter(); $('phases').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', false)); pace.play = true; walkUi(); };
+$('phase').oninput = e => goTo(Math.min(0.9999, e.target.value / 100)); $('pace').value = view.pace; $('pace').oninput = e => { view.pace = +e.target.value; walkUi(); persist(); };
+function showPhases() { $('phases').replaceChildren(...[0, 0.5].flatMap(h => KEYS.map(([k, t]) => { const b = tile(k, walk(view.walk, t + h), S.PROPS, () => goTo(t + h)); b.replaceChild(sketch(walk(view.walk, t + h), S.PROPS, 90), b.firstChild); b.dataset.t = t + h; b.setAttribute('aria-pressed', false); return b; }))); }
+choice('gaits', Object.keys(WALKS).map(k => [k, k]), view.walk, v => { view.walk = v; showPhases(); if (pace.on) pace.play ? showStep() : goTo(pace.t); else persist(); }); showPhases(); walkUi();
+
 function keepAngle() { const s = new THREE.Spherical().setFromVector3(camera.position.clone().sub(orbit.target)); frame(s.theta / D, 90 - s.phi / D); shortening(); }
 $('joint').append(...S.NAMES.map(n => el('option', { value: n, textContent: tr(S.JOINTS[n].label) }))); $('joint').onchange = e => choose(e.target.value);
 $('zero').onclick = () => { remember(); pose.q[chosen].identity(); update(); }; $('mirror').onclick = () => { remember(); pose = S.mirror(pose); update(); }; $('floor').onclick = () => { remember(); S.dropToFloor(pose, props); update(); };
 const PLABEL = { torso: 'Torso length', shoulders: 'Shoulder width', hips: 'Hip width', arms: 'Arm length', legs: 'Leg length', head: 'Head size', bulk: 'Heaviness', form: 'Male to female form' };
 function propSliders() { $('figures').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.v === 'female') === props.form > 0.5)); $('props').replaceChildren(...Object.keys(PLABEL).map(k => { const o = el('output', { textContent: Math.round(props[k] * 100) + '%' }), r = el('input', { type: 'range', min: k === 'form' ? 0 : 75, max: k === 'form' ? 100 : 130, value: Math.round(props[k] * 100), id: 'p-' + k }); r.addEventListener('pointerdown', remember); r.oninput = () => { props = { ...props, [k]: r.value / 100 }; o.textContent = r.value + '%'; refit(); }; return el('label', { className: 's' }, tr(PLABEL[k]), o, r); })); }
-function refit() { const up = S.balance(pose, props).state === 'air' ? 0.5 : 0; fig.build(props); S.dropToFloor(pose, props); pose.root.y += up; markFigure(props.form > 0.5 ? 'female' : 'male'); update(); }
+function refit() { if (pace.on) { fig.build(props); markFigure(props.form > 0.5 ? 'female' : 'male'); showStep(); persist(); return; } const up = S.balance(pose, props).state === 'air' ? 0.5 : 0; fig.build(props); S.dropToFloor(pose, props); pose.root.y += up; markFigure(props.form > 0.5 ? 'female' : 'male'); update(); }
 const markFigure = choice('figures', [['male', 'Male'], ['female', 'Female']], props.form > 0.5 ? 'female' : 'male', v => { remember(); props = { ...S.FIGURES[v] }; propSliders(); refit(); });
 $('propsReset').onclick = () => { remember(); props = { ...S.FIGURES[props.form > 0.5 ? 'female' : 'male'] }; propSliders(); refit(); };
 const num = (k, unit, f) => { const r = $(k), g = () => { $('o-' + k).textContent = r.value + unit; }; r.value = view[k]; g(); r.oninput = () => { view[k] = +r.value; g(); f(); persist(); }; };
@@ -294,7 +328,7 @@ function wide(mm, curve, az, el_, near, bow = 'round', ex = 0, ey = 0) { held = 
 $('wides').append(...[['Fisheye above', 12, 90, 30, 50, 0.7], ['Fisheye below', 12, 90, 28, -32, 0.72], ['Fisheye close', 10, 100, 20, 6, 0.74], ['Towering', 12, 85, 24, -22, 0.8, 'tall', 0, -0.55], ['Panorama', 14, 90, 30, 10, 0.85, 'wide', 0, 0], ['Normal lens']].map(([t, ...a]) => el('button', { textContent: tr(t), onclick: () => { if (a.length) wide(...a); else plainLens(); lensUi(); } })));
 lensUi();
 for (const k of ['axes', 'ghost', 'plumb', 'grid', 'room', 'cast', 'handles', 'notes']) { $(k).checked = view[k]; $(k).onchange = e => { view[k] = e.target.checked; looks(); readings(); persist(); }; }
-$('undo').onclick = () => { travel(past, future); propSliders(); }; $('redo').onclick = () => { travel(future, past); propSliders(); };
+$('undo').onclick = () => { goBack(past, future); propSliders(); }; $('redo').onclick = () => { goBack(future, past); propSliders(); };
 addEventListener('keydown', e => {
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();

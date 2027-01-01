@@ -68,13 +68,17 @@ export function poseFrom(def, p = PROPS) {
   for (const [n, v] of Object.entries(def)) if (JOINTS[n]) P.q[n] = toQuat(n, v);
   dropToFloor(P, p);
   if (def.plant) settle(P, p, def.plant);
+  if (def.touch) for (const [n, [on, at]] of Object.entries(def.touch)) reach(P, p, n, touchPoint(fk(P, p)[on], on, at, p));
   if (def.air) P.root.y += def.air;
   return P;
 }
 
+/** A spot on a block, moved with the proportions so that a hand on the hip stays on the hip. */
+function touchPoint(w, on, [x, y, z], p) { const b = on === 'chest' ? [p.shoulders, p.torso] : on === 'pelvis' ? [p.hips, 1] : on === 'head' ? [p.head, p.head] : [1, p.legs]; return new V(x * b[0], y * b[1], z * (on === 'head' ? p.head : 0.5 + p.bulk / 2)).applyQuaternion(w.q).add(w.p); }
+
 /** Put the named feet and hands on the floor, then slide the pelvis until the weight sits over the base. */
 function settle(P, p, plant) {
-  const { sit, ...ends } = plant;
+  const { sit, still, ...ends } = plant; // still: the pose holds by itself, only bring the hands and feet down
   const low = () => { const W = fk(P, p).pelvis; return Math.min(...LOW.pelvis.map(v => new V(...v).applyQuaternion(W.q).add(W.p).y)); };
   const set = () => {
     if (sit) P.root.y -= low();
@@ -91,7 +95,7 @@ function settle(P, p, plant) {
   };
   for (let i = 0; i < 14; i++) {
     set();
-    if (sit) continue;
+    if (sit || still) continue;
     const b = balance(P, p); if (!b.base.length) { dropToFloor(P, p); continue; }
     const m = b.base.reduce((a, q) => [a[0] + q[0] / b.base.length, a[1] + q[1] / b.base.length], [0, 0]);
     const keep = fk(P, p); P.root.x += (m[0] - b.com.x) * 0.7; P.root.z += (m[1] - b.com.z) * 0.7;
