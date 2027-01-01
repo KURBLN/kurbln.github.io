@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Crashtest</title>
+<meta name="claude:search" content="A crash test bench for a jointed block doll drawn in brush and ink. Drop it from a chosen height, push it down stairs, launch it at a wall throw a heavy ball at one spot, or take it by a limb and fling it about, then stand it up and turn it to see bruises, swellings, grazes and bent limbs where it really hit, with a list of findings and a slider for the days of healing.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#e9dfcc">
+<link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./vendor/fonts/fonts.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+<style>
+:root{--paper:#e9dfcc;--snow:#fffaf0;--ink:#1d1916;--red:#b92c1a;--soft:#5b5147}*{box-sizing:border-box;min-width:0}html,body{height:100%}[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.4 'Hanken Grotesk',system-ui,sans-serif;color-scheme:light;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr) 320px;overflow:hidden}
+#stage{position:relative;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}#stage.aim{cursor:crosshair}#stage.over{cursor:grab}#stage.grip{cursor:grabbing}#stage:not(.over):not(.aim):not(.grip){cursor:move}#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+h1{position:absolute;left:22px;top:12px;margin:0;font:clamp(44px,6vw,76px)/1 'Caveat Brush',cursive;font-weight:400;pointer-events:none}#how{position:absolute;left:22px;bottom:14px;margin:0;max-width:min(52ch,calc(100% - 44px));color:var(--soft);pointer-events:none}
+button,input,select{font:inherit;color:inherit}button{min-height:44px;border:0;border-radius:5px 12px 6px 10px;background:#1d191614;padding:8px 14px;cursor:pointer;font-weight:600}button:hover{background:#1d191626}button[aria-pressed=true]{background:var(--ink);color:var(--snow)}:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#go{background:var(--ink);color:var(--snow);font:30px/1 'Caveat Brush',cursive;padding:10px 26px;min-height:56px}#go:hover{background:var(--red)}
+#bar{grid-column:1;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:end;padding:14px 22px max(14px,env(safe-area-inset-bottom));background:var(--snow)}.row{display:flex;flex-wrap:wrap;gap:4px}label{display:grid;gap:4px;font-weight:600}label input{width:190px;accent-color:var(--ink);height:28px}output{font-variant-numeric:tabular-nums}
+aside{scrollbar-gutter:stable;grid-row:1/3;grid-column:2;background:var(--snow);padding:18px 20px;overflow:auto;display:flex;flex-direction:column;gap:16px;border-left:1px solid #1d191622}h2{font:34px/1 'Caveat Brush',cursive;margin:0;font-weight:400}#score{font:64px/1 'Caveat Brush',cursive}#score small{font-size:.45em}#note{margin:0;color:var(--soft)}
+ul{list-style:none;margin:0;padding:0}li{display:grid;grid-template-columns:14px minmax(0,1fr);gap:2px 10px;padding:9px 0;border-top:1px solid #1d191622}li i{width:12px;height:12px;border-radius:50% 40% 55% 45%;margin-top:5px}li b{font-weight:600}li span{grid-column:2;color:var(--soft)}
+#days{width:100%}.opts{display:flex;flex-wrap:wrap;gap:4px}.opts button{padding:6px 12px}
+@media(max-width:820px){body{grid-template:minmax(44vh,1fr) auto minmax(0,auto)/minmax(0,1fr)}aside{grid-column:1;grid-row:3;max-height:34vh;border:0;border-top:1px solid #1d191622;padding:12px 16px}#bar{padding:10px 16px}#how{display:none}#score{font-size:44px}label input{width:130px}h1{left:16px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<link rel="manifest" href="./manifest.webmanifest" data-pwa-static>
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Crashtest">
+<script src="./sw-register.js" defer></script>
+</head>
+<body>
+<main id="stage"><canvas id="scene"></canvas><canvas id="fx"></canvas><h1>Crashtest</h1><p id="how"></p></main>
+<div id="bar"><div class="row" id="kinds" role="group"></div><label id="l-posture"><span></span><select id="posture" style="min-height:44px;background:#1d191614;border:0;border-radius:5px;padding:0 10px"></select></label><label><span id="t-size"></span><input id="size" type="range" min="0.5" max="12" step="0.5" value="4"></label><button id="go"></button></div>
+<aside><div><h2 id="t-find"></h2><div id="score"></div><p id="note"></p></div><button id="stand"></button><ul id="list"></ul><label><span id="t-days"></span><input id="days" type="range" min="0" max="18" step="0.5" value="0"></label><button id="heal"></button><div class="opts" id="who" role="group"></div><div class="opts" id="shade" role="group"></div><div class="opts"><button id="slow" aria-pressed="false"></button><button id="lang"></button><button id="mute"></button></div></aside>
+<script type="module" src="src/main.js"></script></body>
+</html>

@@ -9,6 +9,8 @@ import { S } from './ragdoll.js';
 const V = THREE.Vector3, clamp = THREE.MathUtils.clamp;
 export const INK = 0x1d1916, RED = 0xc8321f, PAPER = 0xe9dfcc, SNOW = 0xf8f3e8;
 
+/** Aim a shadow-casting light at a point without its shadow grid sliding over things: it moves in whole texels. */
+export function steady(sun, focus, dir, far) { const c = sun.shadow.camera, cell = (c.right - c.left) / sun.shadow.mapSize.x, side = new V(0, 1, 0).cross(dir).normalize(), up = dir.clone().cross(side), f = new V().addScaledVector(side, Math.round(focus.dot(side) / cell) * cell).addScaledVector(up, Math.round(focus.dot(up) / cell) * cell).addScaledVector(dir, Math.round(focus.dot(dir) * 2) / 2); sun.target.position.copy(f); sun.position.copy(f).addScaledVector(dir, far); }
 /** n-sided ring at height y with radius r, for solid(). o: { x, z, wide, turn, wave, rough, rand } */
 export const ring = (n, y, r, o = {}) => Array.from({ length: n }, (_, i) => { const a = (n - i) / n * 2 * Math.PI + (o.turn || 0), k = r * (o.rough ? 1 - o.rough + 2 * o.rough * o.rand() : 1); return [Math.sin(a) * k * (o.wide || 1) + (o.x || 0), y + (o.wave ? Math.sin(a * 3) * o.wave : 0), Math.cos(a) * k + (o.z || 0)]; });
 /** Rings of a box w x h x d standing on y. */
@@ -71,7 +73,7 @@ export function createStage(canvas, { paper = PAPER, haze = 0.006, shade = 'brus
   /** focus: the point the light follows and line widths are set for. curve 0..1 and bow bend the view (fisheye). */
   function render(focus, { curve = 0, bow = 'round' } = {}) {
     const now = performance.now(), raw = now - last; last = now; if (raw < 200) { slow += raw; if (++count === 45) { if (slow / count > 23 && level < Q.length - 1) { level++; resize(w, h); } slow = count = 0; } }
-    const f = new V(focus.x, focus.y, focus.z); sun.target.position.copy(f); sun.position.copy(f).addScaledVector(sunDir, 40); let L = makeLens({ T: Math.tan(camera.fov * Math.PI / 360), a: camera.aspect, c: 1 - curve, type: { round: 0, wide: 1, tall: 2 }[bow] }); if (curve) L.T = Math.min(L.T, widest(L));
+    const f = new V(focus.x, focus.y, focus.z); steady(sun, f, sunDir, 40); let L = makeLens({ T: Math.tan(camera.fov * Math.PI / 360), a: camera.aspect, c: 1 - curve, type: { round: 0, wide: 1, tall: 2 }[bow] }); if (curve) L.T = Math.min(L.T, widest(L));
     camera.updateMatrixWorld(); const far = camera.position.distanceTo(f), k = clamp(h / 2 / L.T / far * S / 60, 0.45, 1.2), r = renderer.getPixelRatio(); hatch.hGap.value = Math.max(4.2, 7 * k) * r; hatch.hWide.value = Math.max(0.7, k) * r;
     draw(renderer, scene, camera, L, { weight: weight * Math.max(0.62, k), style: shade === 'brush' ? 1 : shade === 'tone' ? 0 : 0.5, reach: far, haze, detail: Q[level][1], edge: Q[level][2], onScale: s => { hatch.hGap.value *= s; hatch.hWide.value *= s; } });
   }

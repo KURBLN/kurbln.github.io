@@ -2,6 +2,7 @@
 // The camera looks along +z too, so the left of the picture ('L') is +x: the player's left hand, the opponent's right one.
 import { Quaternion as Q, Vector3 as V, Matrix4 } from 'three';
 import { createRagdoll, TARGETS, GROUND, groups, STEP } from './engine/ragdoll.js';
+import { createDamage } from './engine/damage.js';
 import { toQuat } from './engine/skeleton.js';
 
 export { STEP };
@@ -100,11 +101,21 @@ export function createGame(R, { level = 1, seed = 1, coach = false } = {}) {
   world.createCollider(R.ColliderDesc.cuboid(12, 0.5, 12).setTranslation(0, -0.5, 0).setFriction(0.8).setCollisionGroups(g));
   for (const [x, z, a, c] of [[RING, 0, 0.05, RING], [-RING, 0, 0.05, RING], [0, RING, RING, 0.05], [0, -RING, RING, 0.05]]) world.createCollider(R.ColliderDesc.cuboid(a, 0.55, c).setTranslation(x, 0.75, z).setRestitution(0.4).setCollisionGroups(g));
   const me = boxer(R, world, { figure: 'male', face: 1 }), foe = boxer(R, world, { figure: L.figure, face: -1 });
+  me.damage = createDamage(me.doll); foe.damage = createDamage(foe.doll); let blows = 0;
   const st = { level, training: level === 0, time: 0, fight: 0, phase: 'ready', ready: 1.6, hp: 100, breath: 100, ki: 0, foeHp: L.hp, foeMax: L.hp, foeDowns: L.downs, lives: 1, rise: 0, count: 0, events: [], stop: 0, slow: 0, move: null, foe: null, guard: 'tight', stats: { landed: 0, blocked: 0, taken: 0, evaded: 0, perfect: 0 }, seen: {} };
   let queue = null, plan = [], calm = 0, turnNo = 0, sting = 0, idleHits = 0, bob = 0;
   const say = (type, o = {}) => st.events.push({ type, ...o }), fly = v => ({ x: v.x, y: v.y, z: v.z });
   const rest = () => { calm = mix(...L.rest, rnd()); st.foe = { phase: 'idle', t: 0, T: calm }; if (rnd() < 0.45) st.guard = st.guard === 'tight' ? 'wide' : 'tight'; };
   rest();
+
+  // where each punch leaves its mark: joint, place for a fist from the left (x is mirrored), outward direction, joules
+  const MARK = {
+    straight: [['head', [0.12, 0.25, 0.34], [0.15, 0, 1], 75], ['head', [0.03, 0.12, 0.47], [0.2, 0, 1], 75], ['head', [0.1, -0.06, 0.38], [0.15, 0, 1], 75]],
+    hook: [['head', [0.26, 0.12, 0.24], [0.85, 0, 0.5], 125], ['head', [0.21, -0.07, 0.25], [0.85, -0.1, 0.5], 125], ['head', [0.28, 0.4, 0.16], [0.9, 0.1, 0.4], 125]],
+    upper: [['head', [0.06, -0.2, 0.39], [0.1, -0.6, 0.8], 170]], body: [['chest', [0.4, 0.75, 0.32], [0.5, 0, 0.85], 190], ['chest', [0.2, 0.35, 0.36], [0.2, 0, 1], 190]], enso: [['head', [0.05, 0.12, 0.46], [0.6, 0, 0.8], 480]],
+  };
+  /** x: side of the ring the fist came from */
+  function wound(who, kind, x, k) { const l = MARK[kind], [joint, [a, b, c], [d, e, f], j] = l[blows++ % l.length], m = x * who.face; who.damage.blow(joint, [a * m, b, c], [d * m, e, f], j * k); }
 
   /* ---------- the player ---------- */
   const DEFEND = { slip: 0.46, duck: 0.5, block: 0.5, cover: 0.5, weave: 0.46 };
@@ -162,7 +173,7 @@ export function createGame(R, { level = 1, seed = 1, coach = false } = {}) {
     if (!through) { st.stats.blocked++; st.breath = Math.max(0, st.breath - 5); say('stopped', { ...fly(spot), kind: f.kind, guard: st.guard }); if (o.phase === 'idle' && rnd() < 0.5) o.T = Math.min(o.T, o.t + 0.12); return; }
     const counter = o.phase === 'open', dmg = HURT[f.kind] * (m.weak ? 0.45 : 1) * (counter ? 1.3 : o.phase === 'wind' ? 0.8 : o.phase === 'back' ? 0.8 : f.kind === 'enso' ? 1.2 : 0.35) * (f.last ? 1.35 : 1); st.foeHp -= dmg; st.stats.landed++; st.ki = Math.min(100, st.ki + (f.kind === 'enso' ? 0 : 3)); foe.daze = heavy ? 0.3 : 0.16; st.stop = f.kind === 'enso' ? 0.16 : heavy ? 0.09 : 0.045;
     const v = f.kind === 'enso' ? 5 : heavy ? 3.4 : 2.3; if (f.kind === 'hook' || f.kind === 'enso') foe.jolt('head', -x * v, 0.4, v * 0.6); else if (f.kind === 'upper') foe.jolt('head', 0, v, v * 0.8); else foe.jolt('head', 0, 0.4, v * 1.3); foe.jolt('chest', f.kind === 'hook' ? -x * 0.5 : 0, 0, 0.9);
-    say('land', { ...fly(spot), kind: f.kind, dmg, counter, heavy });
+    wound(foe, f.kind, x, (m.weak ? 0.5 : 1) * (counter ? 1.3 : 0.9)); say('land', { ...fly(spot), kind: f.kind, dmg, counter, heavy });
     if (o.phase === 'idle') o.T = Math.min(o.T, o.t + 0.22); if (o.phase === 'idle' && ++idleHits >= 1) { idleHits = 0; st.guard = st.guard === 'tight' ? 'wide' : 'tight'; say('switch'); }
     if (counter && ++o.hits >= 4) o.T = Math.min(o.T, o.t + 0.08);
     if (!m.weak && (f.kind === 'enso' || (f.kind === 'upper' && m.list.length < 2)) && ['wind', 'hint'].includes(o.phase)) { st.foe = { phase: 'open', hits: 0, t: 0, T: 0.6 }; plan = []; say('broken', fly(spot)); }
@@ -198,7 +209,7 @@ export function createGame(R, { level = 1, seed = 1, coach = false } = {}) {
       return;
     }
     const dmg = L.dmg * ({ straight: 0.85, hook: 1, body: 1, upper: 1.3 }[o.kind]) * (m && m.type === 'punch' ? 1.3 : 1); st.hp -= dmg; st.stats.taken++; st.move = null; queue = null; me.daze = 0.28; st.stop = 0.07; st.breath = Math.max(0, st.breath - 8);
-    if (o.kind === 'body') me.jolt('pelvis', -x * 1.6, 0, -1.4); else me.jolt('head', o.kind === 'hook' ? -x * 3.4 : 0, o.kind === 'upper' ? 3.2 : 0.4, -2.4); me.jolt('chest', 0, 0, -1.1); say('hurt', { ...info, dmg });
+    if (o.kind === 'body') me.jolt('pelvis', -x * 1.6, 0, -1.4); else me.jolt('head', o.kind === 'hook' ? -x * 3.4 : 0, o.kind === 'upper' ? 3.2 : 0.4, -2.4); me.jolt('chest', 0, 0, -1.1); wound(me, o.kind, x, L.dmg / 14); say('hurt', { ...info, dmg });
     if (st.hp <= 0) { st.hp = 0; me.drop(-x * 1.5, 2.2, -1.7, 60); plan = []; st.slow = 0.7; if (st.lives > 0) { st.lives--; st.phase = 'down'; st.rise = 0; st.count = 0; say('medown'); } else { me.out = true; st.phase = 'over'; st.won = false; say('lost'); } }
   }
 
@@ -212,7 +223,7 @@ export function createGame(R, { level = 1, seed = 1, coach = false } = {}) {
       if (me.down <= 0 && me.up >= 1) { st.phase = 'fight'; st.hp = 50; st.breath = 100; say('meup'); rest(); }
       if (c >= 10 && me.down > 0) { me.out = true; st.phase = 'over'; st.won = false; say('lost'); }
     }
-    stepPlayer(); stepFoe(); me.drive(); foe.drive(); world.step(); me.doll.after(height); foe.doll.after(height);
+    stepPlayer(); stepFoe(); me.drive(); foe.drive(); world.step(); for (const b of [me, foe]) b.damage.step(b.down > 0); me.doll.after(height); foe.doll.after(height);
   }
   return { state: st, me, foe, step, act, release, level: L, free: () => world.free() };
 }

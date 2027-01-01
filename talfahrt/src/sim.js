@@ -1,5 +1,6 @@
 // The fall itself: the doll (ragdoll.js) on the mountain. No page code, so it can be tested without a screen.
 import { Vector3 as V } from 'three';
+import { createDamage } from './damage.js';
 import { createRagdoll, S, STEP, GROUND, PART_NAMES, TARGETS, groups } from './ragdoll.js';
 import { createMountain, CHUNK, HALF } from './mountain.js';
 
@@ -15,7 +16,7 @@ export const price = lvl => [10, 25, 55, 100, 170][lvl];
 export function createSim(R, { seed = 7, levels = {}, female = false } = {}) {
   const lv = k => levels[k] || 0, mountain = createMountain(seed), world = new R.World({ x: 0, y: -9.81, z: 0 });
   world.timestep = STEP; world.numSolverIterations = 8;
-  const start = new V(0, mountain.height(0, -0.9), -0.9), doll = createRagdoll(R, world, { figure: female ? 'female' : 'male', at: start, friction: 0.42, bounce: 0.08 }), { bodies, props } = doll, all = doll.each;
+  const start = new V(0, mountain.height(0, -0.9), -0.9), doll = createRagdoll(R, world, { figure: female ? 'female' : 'male', at: start, friction: 0.42, bounce: 0.08 }), { bodies, props } = doll, damage = createDamage(doll, { tough: 0.5 }), all = doll.each;
 
   const chunks = new Map(), taken = new Set();
   function load(c) {
@@ -70,6 +71,7 @@ export function createSim(R, { seed = 7, levels = {}, female = false } = {}) {
 
     world.step();
 
+    for (const w of damage.step()) if (w.kind === 'break') emit('break', pos, { zone: w.zone });
     const knock = doll.after(height), hit = knock.force, who = knock.at; low = knock.low;
     if (hit > 3.2 && who) { emit('hit', who, { force: hit, tree: false }); }
     // meeting things: drums throw, snowmen burst, ink drops fill
@@ -91,5 +93,5 @@ export function createSim(R, { seed = 7, levels = {}, female = false } = {}) {
     if (live) { const stuck = st.speed < 1.3 || pos.z < st.distance - 6; st.idle = stuck ? st.idle + STEP : Math.max(0, st.idle - STEP * 2); if (st.idle > 1.6 || st.time > 900) { st.phase = 'done'; emit('done', pos); } }
   }
 
-  return { state: st, step, launch, skeleton: doll.skeleton, doll, mountain, chunks, taken, props, bodies, world, free: () => world.free() };
+  return { state: st, damage, step, launch, skeleton: doll.skeleton, doll, mountain, chunks, taken, props, bodies, world, free: () => world.free() };
 }

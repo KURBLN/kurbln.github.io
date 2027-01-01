@@ -24,8 +24,11 @@ function finish() {
   phase = 'end'; ended = performance.now(); const s = sim.state, m = Math.floor(s.distance), won = m > save.best, before = save.best, bonus = Math.floor(m / 25), got = s.drops + bonus; save.runs++; save.drops += got; if (won) save.best = m; keep(); sound.finish(won && before > 0); sound.blow(0);
   $('far').textContent = `${nf.format(m)} m`; $('verdict').textContent = won ? (before ? t('newBest', { n: m - before }) : t('first')) : m > before * 0.9 ? t('close', { n: Math.max(1, before - m) }) : t('stands', { n: before }); $('verdict').classList.toggle('red', won);
   $('facts').textContent = [t('flight', { a: dec(s.bestAir), v: Math.round(s.topSpeed * 3.6) }), s.flips && t('flips', { count: s.flips }), s.men && t('men', { count: s.men })].filter(Boolean).join(', ') + '.';
+  diagnosis();
   $('got').textContent = t('got', { n: got }); shop(); document.body.dataset.phase = 'end'; $('end').hidden = false; $('again').focus({ preventScroll: true });
 }
+/** What the fall did to the doll, worst three places. */
+function diagnosis() { const d = sim.damage, r = d.report(getLang()).slice(0, 3), b = document.createElement('b'); b.textContent = d.score ? t('damage', { n: d.score }) : t('unhurt'); $('hurt').replaceChildren(b, r.length ? ' ' + r.map(x => `${x.where} (${x.what})`).join(', ') + '.' : ''); }
 function shop() {
   $('purse').textContent = t('purse', { n: save.drops });
   $('shop').replaceChildren(...Object.entries(UPGRADES).map(([k, u]) => {
@@ -40,6 +43,7 @@ function events() {
     const now = performance.now();
     if (e.type === 'hit') { if (now - hitAt > 70) { hitAt = now; sound.knock(e.force); if (e.force > 5) { fx.splat(e, e.force); view.shake(e.force * 0.008); } else if (Math.random() < 0.5) fx.snow(e, 3, 1); } }
     else if (e.type === 'crash') { fx.word(e, parts('knocks')[Math.floor(Math.random() * 4)], false, 1.15); view.shake(0.2); }
+    else if (e.type === 'break') { fx.word(e, t('crack'), true, 1.2); view.shake(0.15); }
     else if (e.type === 'drop') { sound.pluck(); view.take(e.id); }
     else if (e.type === 'snowman') { sound.poof(); view.take(e.id); fx.snow(e, 14, 16); fx.word(e, t('bye'), false, 0.85); }
     else if (e.type === 'drum') { sound.drum(); view.pop(e.id); fx.word(e, t('boom'), true, 1.5); view.shake(0.18); }
@@ -84,7 +88,7 @@ stage.addEventListener('contextmenu', e => e.preventDefault());
 $('hop').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); if (phase === 'run') sim.state.input.jump = true; });
 $('go').onclick = launch; $('again').onclick = fresh;
 $('mute').onclick = () => { save.muted = !save.muted; sound.setMuted(save.muted); label(); keep(); }; const label = () => { apply(); bestLine(); $('mute').textContent = t(save.muted ? 'unmute' : 'mute'); for (const b of document.querySelectorAll('[data-doll]')) b.setAttribute('aria-pressed', (b.dataset.doll === 'f') === save.female); };
-$('lang').onclick = () => { swapLang(); label(); if (phase === 'end') { shop(); } };
+$('lang').onclick = () => { swapLang(); label(); if (phase === 'end') { shop(); diagnosis(); } };
 for (const b of document.querySelectorAll('[data-doll]')) b.onclick = () => { const f = b.dataset.doll === 'f'; if (f !== save.female) { save.female = f; keep(); label(); fresh(); } };
 function setPaused(p) { paused = p; $('pause').hidden = !p; sound.pause(p); if (!p) last = performance.now(); }
 $('resume').onclick = () => setPaused(false); addEventListener('blur', () => { input.left = input.right = input.ball = false; }); document.addEventListener('visibilitychange', () => { if (document.hidden && phase === 'run') setPaused(true); });

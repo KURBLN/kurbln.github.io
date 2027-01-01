@@ -99,6 +99,7 @@ function menu() { load(Math.min(level || 1, save.open)); screen('menu'); list();
 function finish() {
   const st = game.state, won = st.won, rec = won && (!save.best[level] || st.fight < save.best[level]); if (won) { if (rec) save.best[level] = st.fight; save.open = Math.max(save.open, Math.min(4, level + 1)); keep(); sound.finish(rec); }
   $('verdict').textContent = won ? T.win : T.lose; $('extra').textContent = won ? (level === 4 ? T.all : rec ? T.record : '') : T.about[LEVELS[level].id]; $('stats').innerHTML = [[T.time, secs(st.fight)], [T.perfects, st.stats.perfect], [T.landed, st.stats.landed], [T.taken, st.stats.taken]].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+  $('hurts').innerHTML = [['foe', T.him], ['me', T.you]].map(([k, who]) => { const r = game[k].damage.report(DE ? 'de' : 'en').slice(0, 2); return `<li><b>${who}:</b> ${r.length ? r.map(o => `${o.where} (${o.what})`).join(', ') : T.whole}</li>`; }).join('');
   $('next').hidden = !won || level >= 4; screen('end'); (won && level < 4 ? $('next') : $('again')).focus({ preventScroll: true });
 }
 const pause = () => { if (mode === 'fight') { screen('paused'); stroke = null; $('resume').focus({ preventScroll: true }); } };

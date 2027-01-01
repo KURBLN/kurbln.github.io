@@ -10,7 +10,7 @@ const de = {
   sign: { straight: ['Schulter dreht nach hinten', 'Gerade', 'Ausweichen, egal wohin'], hook: ['Faust wandert hoch nach außen', 'Hoher Haken', 'Abtauchen'], body: ['Eine Faust sinkt zur Hüfte, er lehnt sich zur Seite', 'Körperhaken', 'Diese Seite decken'], upper: ['Knie sinken gerade ein, Faust fällt vor den Bauch', 'Aufwärtshaken', 'Ausweichen, nie abtauchen'] },
   guards: 'Fäuste eng am Kinn: Haken treffen. Fäuste weit auseinander: Gerade und Aufwärtshaken treffen.',
   perfect: 'Lücke!', guarded: 'gehalten', evaded: 'vorbei', stopped: { tight: 'Deckung eng: Haken!', wide: 'Deckung weit: Gerade!' }, tired: 'außer Atem', noki: 'Tuschering noch nicht voll', bell: 'Los!', broken: 'unterbrochen', unread: 'Strich nicht erkannt', foeup: 'Er steht wieder', meup: 'Weiter!', rise: 'Wisch dich hoch!', land: ['Tock', 'Bonk!', 'Klonk!', 'Zack!'], hurt: ['Uff', 'Bonk!', 'Autsch'],
-  win: 'K. o.!', lose: 'Ausgezählt', time: 'Zeit', perfects: 'Perfekt gelesen', landed: 'Treffer', taken: 'Eingesteckt', record: 'Neue Bestzeit', you: 'Du', fail: 'Das Spiel konnte nicht starten. Es braucht WebGL.', loading: 'Tusche wird angerührt …', all: 'Alle Gegner besiegt.',
+  win: 'K. o.!', lose: 'Ausgezählt', time: 'Zeit', perfects: 'Perfekt gelesen', landed: 'Treffer', taken: 'Eingesteckt', record: 'Neue Bestzeit', you: 'Du', him: 'Gegner', whole: 'kein Kratzer', fail: 'Das Spiel konnte nicht starten. Es braucht WebGL.', loading: 'Tusche wird angerührt …', all: 'Alle Gegner besiegt.',
 };
 const en = {
   sub: 'Draw your punches. Read your opponent.', fight: 'Fight', train: 'Practise', again: 'Once more', nextFoe: 'Next opponent', menu: 'To the menu', resume: 'Continue', pause: 'Paused', soundOn: 'Sound on', soundOff: 'Sound off', pauseLabel: 'Pause the fight',
@@ -23,6 +23,6 @@ const en = {
   sign: { straight: ['Shoulder turns back', 'Straight', 'Slip, either way'], hook: ['Fist drifts up and outwards', 'High hook', 'Duck'], body: ['One fist sinks to the hip, he leans that way', 'Body hook', 'Cover that side'], upper: ['Knees sink straight down, fist drops to the belly', 'Uppercut', 'Slip, never duck'] },
   guards: 'Fists tight at the chin: hooks land. Fists wide apart: straights and uppercuts land.',
   perfect: 'Opening!', guarded: 'held', evaded: 'missed', stopped: { tight: 'Tight guard: hook!', wide: 'Wide guard: straight!' }, tired: 'out of breath', noki: 'Ink ring not full yet', bell: 'Fight!', broken: 'interrupted', unread: 'Stroke not read', foeup: 'Back on his feet', meup: 'Go on!', rise: 'Swipe yourself up!', land: ['Tock', 'Bonk!', 'Clonk!', 'Whack!'], hurt: ['Oof', 'Bonk!', 'Ouch'],
-  win: 'Knockout!', lose: 'Counted out', time: 'Time', perfects: 'Read perfectly', landed: 'Landed', taken: 'Taken', record: 'New best time', you: 'You', fail: 'The game could not start. It needs WebGL.', loading: 'Mixing the ink …', all: 'Every opponent beaten.',
+  win: 'Knockout!', lose: 'Counted out', time: 'Time', perfects: 'Read perfectly', landed: 'Landed', taken: 'Taken', record: 'New best time', you: 'You', him: 'Opponent', whole: 'not a scratch', fail: 'The game could not start. It needs WebGL.', loading: 'Mixing the ink …', all: 'Every opponent beaten.',
 };
 export const DE = navigator.language.toLowerCase().startsWith('de'), T = DE ? de : en;

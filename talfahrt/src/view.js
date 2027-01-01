@@ -45,6 +45,9 @@ export function paintBackdrop(c) {
 }
 
 /* ---------- the view ---------- */
+/** Aim the sun without its shadow grid sliding over things: it moves in whole texels. */
+const LOOK = new THREE.Vector3();
+function steady(sun, focus, dir, far) { const c = sun.shadow.camera, cell = (c.right - c.left) / sun.shadow.mapSize.x, side = new THREE.Vector3(0, 1, 0).cross(dir).normalize(), up = dir.clone().cross(side), f = new THREE.Vector3().addScaledVector(side, Math.round(focus.dot(side) / cell) * cell).addScaledVector(up, Math.round(focus.dot(up) / cell) * cell).addScaledVector(dir, Math.round(focus.dot(dir) * 2) / 2); sun.target.position.copy(f); sun.position.copy(f).addScaledVector(dir, far); }
 export function createView(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(52, 1, 0.25, 420), HAZE = 0.0062; scene.fog = new THREE.FogExp2(PAPER, HAZE);
@@ -86,7 +89,7 @@ export function createView(canvas) {
   }
   function drawDoll(power, ahead) {
     if (sim.state.phase === 'ready') { const P0 = clonePose(stand), k = power * power * (3 - 2 * power); P0.root.lerpVectors(stand.root, squat.root, k); for (const n of NAMES) P0.q[n].copy(stand.q[n]).slerp(squat.q[n], k); const W = fk(P0, sim.props), o = W.pelvis.p.clone(); for (const n in W) W[n].p.sub(o); body = { W, x: 0, y: sim.mountain.height(0, -0.9) + o.y * S, z: -0.9 + o.z * S, vx: 0, vy: 0, vz: 0 }; } else body = sim.skeleton(ahead);
-    fig.pose(body.W, body.hands || stand, sim.props); fig.root.position.set(body.x, body.y, body.z); return body;
+    fig.pose(body.W, body.hands || stand, sim.props); fig.root.position.set(body.x, body.y, body.z); sim.damage.show(fig); return body;
   }
   function drawScarf(dt) {
     const { neck } = body.W, at = P.copy(neck.p).add(K.set(0, 0.12, -0.12).applyQuaternion(neck.q)).multiplyScalar(S).add(fig.root.position); collar.position.copy(neck.p).add(K.set(0, 0.1, 0).applyQuaternion(neck.q)).multiplyScalar(S).add(fig.root.position); collar.quaternion.copy(neck.q); collar.scale.setScalar(S);
@@ -110,7 +113,7 @@ export function createView(canvas) {
   function frame(dt, { power = 0, ahead = 0 } = {}) {
     drawDoll(power, ahead); stream(body.z, false); drawScarf(dt); moveCamera(dt);
     const t = performance.now() / 1000; for (const e of items.values()) if (e.geometry === G.drop) { e.rotation.y = t * 2.4; e.scale.setScalar(1 + 0.08 * Math.sin(t * 5 + e.position.z)); }
-    sun.target.position.set(body.x, body.y, body.z + 5); sun.position.copy(sun.target.position).addScaledVector(sunDir, 40);
+    steady(sun, LOOK.set(body.x, body.y, body.z + 5), sunDir, 40);
     const far = camera.position.distanceTo(fig.root.position), per = H0 / 2 / Math.tan(camera.fov * Math.PI / 360) / far * S, k = clamp(per / 60, 0.45, 1.2), r = renderer.getPixelRatio(); hatch.hGap.value = Math.max(4.2, 7 * k) * r; hatch.hWide.value = Math.max(0.7, k) * r;
     draw(renderer, scene, camera, makeLens({ T: Math.tan(camera.fov * Math.PI / 360), a: camera.aspect }), { weight: 1.55 * Math.max(0.62, k), style: 1, reach: far, haze: HAZE, detail: Q0[level].detail, edge: Q0[level].edge });
   }

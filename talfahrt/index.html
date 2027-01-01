@@ -51,7 +51,7 @@ body:not([data-phase=run]) :is(#hud,#bar,#hop){display:none}@media(hover:hover) 
 #how{position:fixed;left:calc(clamp(20px,5vw,72px) - 10px);bottom:14px;margin:0;padding:8px 10px;border-radius:6px;background:#f8f3e8d9;max-width:min(640px,calc(100vw - 40px));font-size:16px;text-shadow:0 0 5px var(--paper),0 0 5px var(--paper)}#how b{font-weight:600}#how .t{display:none}@media(hover:none),(pointer:coarse){#how .t{display:block}#how .k{display:none}}
 body:not([data-phase=ready]) #how{display:none}
 .panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,calc(100vw - 24px));max-height:calc(100% - 24px);overflow:auto;background:var(--snow);padding:clamp(18px,4vw,34px);border-radius:8px 22px 10px 18px;box-shadow:0 10px 50px #1d191655}
-#far{font-size:clamp(72px,14vw,124px)}#verdict{font-size:20px;font-weight:600;margin:4px 0}#verdict.red{color:var(--red)}#end p{margin:0 0 6px}
+#far{font-size:clamp(72px,14vw,124px)}#verdict{font-size:20px;font-weight:600;margin:4px 0}#verdict.red{color:var(--red)}#end p{margin:0 0 6px}#hurt b{font-weight:600}
 #line{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:16px 0 8px;font-weight:600}#got{color:var(--red)}
 #shop{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:18px}#shop button{display:grid;grid-template-columns:1fr auto;text-align:left;gap:0 8px;padding:10px 14px;background:#efe6d5;border-radius:5px 12px 6px 10px}#shop button:not(:disabled):hover{background:#e3d6be}#shop button:disabled{cursor:default}#shop button:disabled em{opacity:.55}
 #shop strong{font:24px/1.1 'Caveat Brush',cursive}#shop span{grid-column:1/-1;font-size:15px}#shop em{grid-column:2;grid-row:1;font-style:normal;font-weight:600;font-size:15px;color:var(--red)}#shop i{grid-column:1/-1;display:flex;gap:5px;margin-top:6px}#shop b{width:18px;height:9px;border-radius:5px 3px 6px 3px;background:#1d191626}#shop b.on{background:var(--ink)}
@@ -60,7 +60,7 @@ body:not([data-phase=ready]) #how{display:none}
 </style>
 <div id="title" hidden><h1>Talfahrt</h1><p id="best"></p><div id="meter"><svg viewBox="0 0 340 26" preserveAspectRatio="none" aria-hidden="true"><path d="M3 21C80 19 180 14 334 3c6 3 4 16-2 19C220 25 90 25 3 23Z" fill="#1d1916"/></svg><div id="needle"></div></div><button id="go" class="ink" data-t="push"></button><div id="dolls" role="group" data-t-label="doll"><button data-doll="m" data-t="him"></button><button data-doll="f" data-t="her"></button></div></div>
 <div id="how"><div class="k" data-t="keys"></div><div class="t" data-t="touch"></div></div>
-<div id="end" class="panel" role="dialog" data-t-label="result" hidden><div id="far" class="big"></div><p id="verdict"></p><p id="facts"></p><div id="line"><span id="purse"></span><span id="got"></span></div><div id="shop"></div><button id="again" class="ink" data-t="again"></button></div>
+<div id="end" class="panel" role="dialog" data-t-label="result" hidden><div id="far" class="big"></div><p id="verdict"></p><p id="facts"></p><p id="hurt"></p><div id="line"><span id="purse"></span><span id="got"></span></div><div id="shop"></div><button id="again" class="ink" data-t="again"></button></div>
 <div id="pause" class="panel" role="dialog" data-t-label="pause" hidden><h2 style="font-size:64px;margin-bottom:16px" data-t="pause"></h2><button id="resume" class="ink" data-t="resume"></button></div>
 <div id="load" data-t="load">Der Berg wird gezeichnet …</div>
 <style>html[data-ready] #load{display:none}</style>

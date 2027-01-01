@@ -70,7 +70,7 @@ export function createRagdoll(R, world, { figure = 'male', props = FIGURES[figur
     const p = rest[n].p.clone().multiplyScalar(S), key = n.replace(/[LR]$/, ''), [d, o] = shape[key], g = ['pelvis', 'chest', 'head'].includes(key) ? CORE : ['arm', 'thigh'].includes(key) ? MID : ENDS;
     bodies[n] = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(at.x + p.x, at.y + p.y, at.z + p.z).setCcdEnabled(true).setAngularDamping(0.12).setCanSleep(false));
     // skin on snow or grass slides, shoes and palms grip
-    const c = world.createCollider(d.setTranslation(...o).setMass(PARTS[n][2]).setFriction(key === 'foot' || key === 'hand' ? friction * 1.2 : friction).setRestitution(bounce).setCollisionGroups(groups(g, GROUND | SELF)), bodies[n]); skins.push({ c, on: groups(g, GROUND | SELF), off: groups(g, 0) });
+    const c = world.createCollider(d.setTranslation(...o).setMass(PARTS[n][2]).setFriction(key === 'foot' || key === 'hand' ? friction * 1.2 : friction).setRestitution(bounce).setCollisionGroups(groups(g, GROUND | SELF)), bodies[n]); skins.push({ n, o, c, on: groups(g, GROUND | SELF), off: groups(g, 0) });
   }
   for (const n of PART_NAMES.slice(1)) {
     const [par, kind, , power] = PARTS[n]; let a = rel(par, n), b = new V(), d; if (n === 'head') { a = neck.clone().addScaledVector(neckToHead, 0.45); b = neckToHead.clone().multiplyScalar(-0.55); }
@@ -81,7 +81,7 @@ export function createRagdoll(R, world, { figure = 'male', props = FIGURES[figur
   const shell = world.createCollider(R.ColliderDesc.ball(0.43).setTranslation(0, 0.18, 0.128).setDensity(0).setFriction(0.9).setRestitution(0.22).setCollisionGroups(groups(BALL, GROUND)), bodies.chest); shell.setEnabled(false);
   // hard stop: outside its range a joint is held at the nearest allowed turn by the solver itself, whatever weight leans on it
   const stop = (o, on) => { if (o.stopped === on) return; o.stopped = on; const a = on ? 0.004 : 7; for (const x of AXES) o.j.rawSet.jointSetLimits(o.j.handle, x, -a, a); };
-  const q1 = new Q(), q2 = new Q(), e = new Q(), lim = new Q(), w1 = new V(), t = new V(), last = Object.fromEntries(PART_NAMES.map(n => [n, new V()])), now = blankGoal(), want = blankGoal(), st = { low: 0, shock: 0, air: 0, beat: Math.random() * 6 }; let rolled = false;
+  const q1 = new Q(), q2 = new Q(), e = new Q(), lim = new Q(), w1 = new V(), t = new V(), last = Object.fromEntries(PART_NAMES.map(n => [n, new V()])), now = blankGoal(), want = blankGoal(), st = { low: 0, shock: 0, air: 0, beat: 1.7, calm: 0, lax: false }; let rolled = false;
   const each = f => { for (const n of PART_NAMES) f(bodies[n], n); }, rot = (b, q) => { const r = b.rotation(); return q.set(r.x, r.y, r.z, r.w); };
   const turn = (q, out) => { if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); const s = Math.hypot(q.x, q.y, q.z), a = 2 * Math.atan2(s, q.w); return out.set(q.x, q.y, q.z).multiplyScalar(s > 1e-6 ? a / s : 0); };
 
@@ -95,7 +95,8 @@ export function createRagdoll(R, world, { figure = 'male', props = FIGURES[figur
     for (const o of joints) {
       const { n, par, kind, power, j, at } = o, w = tone * power;
       if (kind !== 'ball') { const g = goal[n]; j.configureMotorPosition(2 * Math.atan2(g.x, g.w), w * w, Math.max(4, 1.5 * w)); continue; }
-      q1.copy(rot(bodies[par], q1)).invert().multiply(rot(bodies[n], q2)); if (q1.w < 0) q1.set(-q1.x, -q1.y, -q1.z, -q1.w); o.over = allowed(n, q1, lim); const out = o.over > 0.01, k = out ? Math.max(w, 22) : w; stop(o, out);
+      q1.copy(rot(bodies[par], q1)).invert().multiply(rot(bodies[n], q2)); if (q1.w < 0) q1.set(-q1.x, -q1.y, -q1.z, -q1.w); o.over = allowed(n, q1, lim); const out = o.over > 0.01 || (o.stopped && st.lax && st.calm > 0.25), // at rest a joint on its stop stays there instead of chattering
+         k = out ? Math.max(w, 22) : w; stop(o, out);
       j.setLocalFrame1(at, out ? lim : goal[n]); for (const x of AXES) BALL_JOINT.configureMotorPosition.call(j, x, 0, k * k, Math.max(4, 1.5 * k));
     }
   }
@@ -105,7 +106,7 @@ export function createRagdoll(R, world, { figure = 'male', props = FIGURES[figur
    * height(x, z): the ground. awake 0..1: 0 is unconscious. spread 0..1: open up like a skydiver instead of flailing.
    */
   function reflex({ height = () => -1e9, awake = 1, spread = 0 } = {}) {
-    const p = bodies.pelvis.translation(), v = bodies.chest.linvel(), speed = Math.hypot(v.x, v.y, v.z), low = st.low, up = low > 0.3; st.air = up ? st.air + STEP : 0; st.beat += STEP * (6 + 0.12 * speed);
+    const p = bodies.pelvis.translation(), v = bodies.chest.linvel(), speed = Math.hypot(v.x, v.y, v.z), low = st.low, up = low > 0.3; st.air = up ? st.air + STEP : 0; st.lax = true; st.beat += STEP * (6 + 0.12 * speed);
     // seconds until the ground is reached, looking along the flight
     const g0 = height(p.x, p.z), g1 = height(p.x + v.x * 0.3, p.z + v.z * 0.3), sink = -(v.y - (g1 - g0) / 0.3), soon = up && sink > 0.8 ? low / sink : 9, brace = up ? 1 - smooth(0.12, 0.5, soon) : 0; let tone;
     if (up) {
@@ -118,6 +119,7 @@ export function createRagdoll(R, world, { figure = 'male', props = FIGURES[figur
       tone = 11 + 7 * brace + 3 * spread;
     } else { const slide = smooth(1.6, 5, speed); blend(want, TARGETS.limp, TARGETS.guard, slide * 0.85); tone = 3.2 + 8 * slide; }
     const k = 1 - Math.exp(-STEP * (up ? 9 : 6)); for (const n of JOINTED) now[n].slerp(want[n], k);
+    if (st.calm > 0.25) { const q = 1 - 0.45 * smooth(0.25, 0.9, st.calm); each(b => { const a = b.linvel(), w = b.angvel(); b.setLinvel({ x: a.x * q, y: a.y * q, z: a.z * q }, true); b.setAngvel({ x: w.x * q, y: w.y * q, z: w.z * q }, true); }); } // lying still means still
     muscles(now, Math.max(2, tone * (0.15 + 0.85 * awake) * (1 - 0.85 * st.shock)));
   }
   /**
@@ -132,7 +134,7 @@ export function createRagdoll(R, world, { figure = 'male', props = FIGURES[figur
     each(b => { const p = b.translation(), o = b.linvel(), a = b.angvel(); t.set(p.x, p.y, p.z).sub(hinge); w1.copy(axis).cross(t).multiplyScalar(w); b.setLinvel({ x: o.x * keep + w1.x, y: o.y + w1.y, z: o.z * keep + w1.z }, true); b.setAngvel({ x: a.x + axis.x * w, y: a.y + axis.y * w, z: a.z + axis.z * w }, true); });
   }
   /** Air holds every part back by its own size, so a tumbling body swings round and limbs trail. wind: { x, y, z } */
-  function drag(k = 1, wind = { x: 0, y: 0, z: 0 }) { each((b, n) => { const v = b.linvel(), x = v.x - wind.x, y = v.y - wind.y, z = v.z - wind.z, f = -0.6 * PARTS[n][4] * Math.hypot(x, y, z) * k * STEP; b.applyImpulse({ x: x * f, y: y * f, z: z * f }, true); }); }
+  function drag(k = 1, wind = { x: 0, y: 0, z: 0 }) { held?.step(); each((b, n) => { const v = b.linvel(), x = v.x - wind.x, y = v.y - wind.y, z = v.z - wind.z, f = -0.6 * PARTS[n][4] * Math.hypot(x, y, z) * k * STEP; b.applyImpulse({ x: x * f, y: y * f, z: z * f }, true); }); }
   /** Getting up: k from 0 (lying) to 1 (standing), through a squat. Use its goal with muscles() and crouch with carry(). */
   function rise(k) { const g = k < 0.55 ? blend(want, TARGETS.limp, TARGETS.squat, smooth(0, 0.4, k)) : blend(want, TARGETS.squat, TARGETS.stand, smooth(0.5, 1, k)); return { goal: g, crouch: 1 - smooth(0.45, 1, k), hold: smooth(0.05, 0.6, k) }; }
   /** Walking that follows the ground really covered, so feet do not skate. Give it the same yaw as carry(). */
@@ -152,29 +154,60 @@ export function createRagdoll(R, world, { figure = 'male', props = FIGURES[figur
   }
   /** Rolled up, one round shell carries the doll so it can really roll. Use with TARGETS.tuck and tone 26. */
   function roll(on) { if (on === rolled) return; rolled = on; shell.setEnabled(on); for (const s of skins) s.c.setCollisionGroups(on ? s.off : s.on); }
+  /** Free arms pass through every body, so a fist can never hook behind a shoulder. Give them back (false) for falls. */
+  let loose = false; function freeArms(on) { if (on === loose) return; loose = on; PART_NAMES.forEach((n, i) => { if (/^(arm|fore|hand)/.test(n)) skins[i].c.setCollisionGroups(on ? groups(ENDS, GROUND) : skins[i].on); }); }
   /** Same change of velocity for the whole doll (jump, launch, blast). */
   const push = (x, y, z) => each(b => { const v = b.linvel(); b.setLinvel({ x: v.x + x, y: v.y + y, z: v.z + z }, true); });
   /** Constant acceleration for this step (wind, steering, lift). */
   const accelerate = (x, y, z) => each(b => { const m = b.mass() * STEP; b.applyImpulse({ x: x * m, y: y * m, z: z * m }, true); });
   /**
+   * Every spot where the doll touches something else in this step: f(part, point, normal, impulse, speed).
+   * point: in the part's own frame, metres. normal: world, out of the other thing into the doll. speed: of that spot
+   * before the step, against what it hit. Call after world.step() and before after().
+   */
+  const mine = new Set(skins.map(s => s.c.handle).concat(shell.handle)), cp = new V(), cn = new V(), cv = new V();
+  function contacts(f) {
+    for (const { n, o, c } of skins) world.contactPairsWith(c, other => {
+      if (mine.has(other.handle)) return; world.contactPair(c, other, (m, flipped) => {
+        let sum = 0; cp.set(0, 0, 0); for (let i = 0; i < m.numContacts(); i++) { const j = m.contactImpulse(i), p = flipped ? m.localContactPoint2(i) : m.localContactPoint1(i); if (!(j > 0) || !p) continue; sum += j; cp.x += p.x * j; cp.y += p.y * j; cp.z += p.z * j; } if (!(sum > 0.05)) return;
+        cp.multiplyScalar(1 / sum); cp.x += o[0]; cp.y += o[1]; cp.z += o[2]; const N = m.normal(), k = flipped ? 1 : -1; cn.set(N.x * k, N.y * k, N.z * k);
+        const w = bodies[n].angvel(), ob = other.parent(), ov = ob?.isDynamic() ? ob.linvel() : null; cv.set(w.x, w.y, w.z).cross(t.copy(cp).applyQuaternion(rot(bodies[n], q2))).add(last[n]); if (ov) cv.sub(ov).addScaledVector(cn, -sum / ob.mass()); /* its speed before the knock */ f(n, cp, cn, sum, cv);
+      });
+    });
+  }
+  /** A world direction seen from a part. */
+  const inward = (n, d) => new V(d.x, d.y, d.z).applyQuaternion(rot(bodies[n], q2).invert());
+  /**
    * Call after world.step(). Finds the hardest knock, caps wild speeds and lifts anything that slipped through the ground.
    * height(x, z) -> ground height. Returns { force, part, at, speed, vel, low, shock } ; force > 3 is a bump, > 6 a real hit.
    */
   function after(height = () => -1e9) {
-    let force = 0, part = null, at = null, low = 99, weight = 0; const vel = new V(); st.shock *= Math.exp(-STEP * 2.6);
+    let force = 0, part = null, at = null, low = 99, weight = 0, quick = 0; const vel = new V(); st.shock *= Math.exp(-STEP * 2.6);
     each((b, n) => {
       let v = b.linvel(); const p = b.translation(), a = b.angvel(), dv = Math.hypot(v.x - last[n].x, v.y - last[n].y, v.z - last[n].z); if (dv > force && !/^(hand|foot)/.test(n)) { force = dv; part = n; at = p; } weight = Math.max(weight, dv * (n === 'head' ? 1.3 : n === 'chest' || n === 'pelvis' ? 1 : 0.35)); last[n].set(v.x, v.y, v.z); vel.addScaledVector(last[n], PARTS[n][2] / MASS);
-      const sp = Math.hypot(v.x, v.y, v.z), w = Math.hypot(a.x, a.y, a.z), g = height(p.x, p.z); if (sp > 48) b.setLinvel({ x: v.x * 48 / sp, y: v.y * 48 / sp, z: v.z * 48 / sp }, true); if (w > 32) b.setAngvel({ x: a.x * 32 / w, y: a.y * 32 / w, z: a.z * 32 / w }, true);
+      const sp = Math.hypot(v.x, v.y, v.z), w = Math.hypot(a.x, a.y, a.z), g = height(p.x, p.z); quick = Math.max(quick, sp, /^(hand|foot)/.test(n) ? 0 : w * 0.15); if (sp > 48) b.setLinvel({ x: v.x * 48 / sp, y: v.y * 48 / sp, z: v.z * 48 / sp }, true); if (w > 32) b.setAngvel({ x: a.x * 32 / w, y: a.y * 32 / w, z: a.z * 32 / w }, true);
       low = Math.min(low, p.y - g); if (p.y < g - 0.22) { b.setTranslation({ x: p.x, y: g + 0.1, z: p.z }, true); b.setLinvel({ x: v.x * 0.9, y: Math.max(0.5, v.y), z: v.z * 0.9 }, true); }
     });
-    st.low = low; st.shock = Math.max(st.shock, clamp((weight - 2.5) / 6, 0, 1)); return { force, part, at, speed: vel.length(), vel, low, shock: st.shock };
+    st.calm = st.lax && !held && quick < (st.calm > 0.25 ? 0.9 : 0.45) ? st.calm + STEP : 0; st.lax = false; st.low = low; st.shock = Math.max(st.shock, clamp((weight - 2.5) / 6, 0, 1)); return { force, part, at, speed: vel.length(), vel, low, shock: st.shock };
   }
   /** Joint transforms for Figure.pose, in heads from the pelvis, plus the pelvis position and velocity in metres. ahead: seconds to look forward. */
+  let rest0 = null;
   function skeleton(ahead = 0) {
+    if (st.calm > 1.1) { if (rest0) return rest0; ahead = 0; } else rest0 = null; // at rest the picture stands still
     const W = {}, hands = {}, o = bodies.pelvis.translation(), v = bodies.pelvis.linvel(); for (const n of PART_NAMES) W[n] = { p: new V(), q: rot(bodies[n], new Q()) };
     for (const j of joints) W[j.n].p = j.b.clone().negate().applyQuaternion(W[j.n].q).add(j.a.clone().applyQuaternion(W[j.par].q)).add(W[j.par].p); // rebuilt from the joints: a hard knock never pulls the drawn body apart
     W.neck = { p: neck.clone().divideScalar(S).applyQuaternion(W.chest.q).add(W.chest.p), q: W.chest.q.clone().slerp(W.head.q, 0.5) }; for (const s of ['L', 'R']) hands['hand' + s] = W['fore' + s].q.clone().invert().multiply(W['hand' + s].q);
-    return { W, hands: { q: hands }, x: o.x + v.x * ahead, y: o.y + v.y * ahead, z: o.z + v.z * ahead, vx: v.x, vy: v.y, vz: v.z };
+    const out = { W, hands: { q: hands }, x: o.x + v.x * ahead, y: o.y + v.y * ahead, z: o.z + v.z * ahead, vx: v.x, vy: v.y, vz: v.z }; if (st.calm > 1.1) rest0 = out; return out;
+  }
+  /**
+   * Take hold of the doll anywhere: grab('handL', { x, y, z }) in the part's own frame, metres. Returns { to(point), drop() }.
+   * The held spot follows the point (at most fast m/s); letting go keeps the swing, so a flick throws the doll.
+   */
+  let held = null;
+  function grab(n, at = { x: 0, y: 0, z: 0 }, { fast = 16 } = {}) {
+    held?.drop(); const b = bodies[n], o = b.translation(), p = new V(at.x, at.y, at.z).applyQuaternion(rot(b, q1)).add(w1.set(o.x, o.y, o.z)), hand = world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x, p.y, p.z)), j = world.createImpulseJoint(R.JointData.spherical({ x: 0, y: 0, z: 0 }, vec(at)), hand, b, true), goal = p.clone(), d = new V();
+    const me = { part: n, to(q) { goal.set(q.x, q.y, q.z); }, get at() { return hand.translation(); }, step() { d.copy(goal).sub(p); const l = d.length(), most = fast * STEP; p.addScaledVector(d, l > 1e-6 ? Math.min(0.22, most / l) : 0); hand.setNextKinematicTranslation(vec(p)); }, drop() { if (held !== me) return; held = null; world.removeImpulseJoint(j, true); world.removeRigidBody(hand); } };
+    held = me; st.calm = 0; return me;
   }
   /** World position and speed of a hand or foot: tip('handR') -> { p, v } */
   function tip(n) { const b = bodies[n], o = b.translation(), v = b.linvel(), w = b.angvel(), d = new V(0, n.startsWith('hand') ? -0.08 : -0.03, n.startsWith('hand') ? 0 : 0.08).applyQuaternion(rot(b, q1)); return { p: d.clone().add(w1.set(o.x, o.y, o.z)), v: new V(w.x, w.y, w.z).cross(d).add(w1.set(v.x, v.y, v.z)) }; }
@@ -182,5 +215,5 @@ export function createRagdoll(R, world, { figure = 'male', props = FIGURES[figur
   function touches(n, other, reach = 0.2) { const t = tip(n), centre = { head: 0.07, chest: 0.24, pelvis: 0 }; for (const part in centre) { const b = other.bodies[part], o = b.translation(), c = new V(0, centre[part], 0).applyQuaternion(rot(b, q1)).add(w1.set(o.x, o.y, o.z)); if (c.distanceTo(t.p) < reach) return { part, ...t, speed: t.v.length() }; } return null; }
   /** How far each joint is outside its human range right now, in degrees (for tests). */
   const overbend = () => Object.fromEntries(joints.filter(j => j.kind === 'ball').map(j => [j.n, allowed(j.n, q1.copy(rot(bodies[j.par], q1)).invert().multiply(rot(bodies[j.n], q2)), lim) / D]));
-  return { bodies, props, muscles, reflex, tumble, drag, rise, walk, tip, touches, carry, roll, push, accelerate, after, skeleton, each, overbend, get shock() { return st.shock; }, get rolled() { return rolled; }, get pos() { return bodies.pelvis.translation(); } };
+  return { bodies, props, muscles, reflex, tumble, contacts, inward, grab, drag, rise, walk, tip, touches, carry, roll, freeArms, push, accelerate, after, skeleton, each, overbend, get shock() { return st.shock; }, get rolled() { return rolled; }, get pos() { return bodies.pelvis.translation(); } };
 }
