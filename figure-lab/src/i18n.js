@@ -34,6 +34,8 @@ let kept = null; try { kept = localStorage.getItem(KEY); } catch { /* storage is
 /** 'de' or 'en': the reader's own choice, else the browser's language. */
 export const lang = kept === 'de' || kept === 'en' ? kept : /^de\b/i.test(navigator.language || '') ? 'de' : 'en';
 export const setLang = l => { try { localStorage.setItem(KEY, l); } catch { /* storage is off */ } location.reload(); };
+/** The German word whatever language is on, for pages that hold both. */
+export const german = s => DE[s] ?? s;
 export const missing = new Set();
 export function t(s, vars) { let x = s; if (lang === 'de') { if (DE[s] == null) missing.add(s); else x = DE[s]; } return vars ? x.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m) : x; }
 /** Translate the words that stand in the page itself. */
