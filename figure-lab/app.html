@@ -85,7 +85,7 @@ label.f{display:block;font-size:15px;margin-bottom:10px}label.f select,label.f i
 input[type=text],textarea{background:#171614;border:1px solid var(--line);border-radius:6px;padding:9px 10px}
 textarea{height:84px;font-size:14px;resize:vertical}
 .chips{gap:4px}.chips button{min-height:36px;padding:4px 10px;font-size:15px}
-.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 12px}.tiles.four{grid-template-columns:repeat(4,minmax(0,1fr))}.tiles button{padding:8px 4px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:4px;font-size:13px;line-height:1.2;text-align:center}.tiles svg{width:100%;height:68px}.tiles.four svg{height:62px}.tiles span{max-width:100%;overflow-wrap:anywhere;hyphens:auto}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 12px}.tiles.four{grid-template-columns:repeat(4,minmax(0,1fr))}.tiles button{padding:8px 4px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:4px;font-size:13px;line-height:1.2;text-align:center}.tiles svg{width:100%;height:68px}.tiles.four svg{height:62px}.tiles .none{grid-column:1/-1;margin:0}.tiles span{max-width:100%;overflow-wrap:anywhere;hyphens:auto}
 .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}
 .cards div{position:relative}.cards button{width:100%;padding:0;overflow:hidden;font-size:13px;line-height:1.2;text-align:left;background:none}
 .cards img{width:100%;aspect-ratio:4/5;object-fit:cover;display:block;border-radius:6px}.cards span{display:block;padding:4px 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -110,7 +110,7 @@ textarea{height:84px;font-size:14px;resize:vertical}
   </section>
   <section id="t-pose" role="tabpanel">
     <h2>Figure</h2><div class="row" id="figures"></div>
-    <h2>Start from</h2><div class="row chips" id="groups" role="group" aria-label="Kinds of poses"></div><div class="tiles" id="presets"></div>
+    <h2>Start from</h2><div class="row"><input type="text" id="find" placeholder="Find a pose" aria-label="Find a pose" autocomplete="off" style="flex:1 1 150px"><button id="surprise" style="flex:0 0 auto">Surprise me</button></div><div class="row chips" id="groups" role="group" aria-label="Kinds of poses"></div><div class="tiles" id="presets"></div>
     <h2>Walk cycle</h2>
     <div class="row chips" id="gaits" role="group" aria-label="Way of walking"></div>
     <button class="go" id="play" style="width:100%;margin-bottom:10px">Play</button>

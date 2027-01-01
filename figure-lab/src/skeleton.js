@@ -64,11 +64,19 @@ export const hipHeight = p => FOOT_H + 3.6 * p.legs;
 export const blankPose = (p = PROPS) => ({ root: new V(0, hipHeight(p), 0), q: Object.fromEntries(NAMES.map(n => [n, new Q()])) });
 export const clonePose = P => ({ root: P.root.clone(), q: Object.fromEntries(NAMES.map(n => [n, P.q[n].clone()])) });
 export function poseFrom(def, p = PROPS) {
-  const P = blankPose(p);
+  const P = blankPose(p), low = [...Object.keys(def.floor || {}), ...Object.keys(def.plant || {}).filter(n => n.startsWith('hand'))], touch = () => { for (const [n, [on, at]] of Object.entries(def.touch || {})) reach(P, p, n, touchPoint(fk(P, p)[on], on, at, p)); };
+  const rigid = Math.abs(def.thighL?.[0] ?? 0) < 12 && Math.abs(def.thighR?.[0] ?? 0) < 12, lower = (n, by) => { const v = fromQuat(n, P.q[n]); v[0] += by; P.q[n] = toQuat(n, v); };
   for (const [n, v] of Object.entries(def)) if (JOINTS[n]) P.q[n] = toQuat(n, v);
-  dropToFloor(P, p);
-  if (def.plant) settle(P, p, def.plant);
-  if (def.touch) for (const [n, [on, at]] of Object.entries(def.touch)) reach(P, p, n, touchPoint(fk(P, p)[on], on, at, p));
+  const ground = () => { if (def.plant?.sit) P.root.y -= seat(P, p); else dropToFloor(P, p, low); }; touch(); ground();
+  // hands that belong on the floor but hang above it: bend further down, from the hips, or as one board in a push-up
+  for (let i = 0; i < 24 && low.length; i++) {
+    const W = fk(P, p), spot = n => (def.floor?.[n] ? new V(P.root.x + def.floor[n][0] * p.shoulders, 0.13, P.root.z + def.floor[n][1]) : W[n].p.clone().setY(0.13)), L = lengths(p);
+    if (!low.some(n => W[n.replace('hand', 'arm')].p.distanceTo(spot(n)) > (L.arm + L.fore) * 0.985)) break;
+    const way = low.some(n => spot(n).z < P.root.z - 0.5) ? -1 : 1; lower('pelvis', way * (rigid ? 1 : 2.5)); if (!rigid) for (const n of ['thighL', 'thighR']) lower(n, way * 2.5); ground();
+  }
+  if (def.plant) settle(P, p, def.plant, low);
+  if (def.floor) { const o = P.root; for (const [n, [x, z]] of Object.entries(def.floor)) reach(P, p, n, new V(o.x + x * p.shoulders, 0.13, o.z + z)); } // counted from the pelvis
+  for (const n of low) press(P, p, n); touch();
   if (def.air) P.root.y += def.air;
   return P;
 }
@@ -76,16 +84,30 @@ export function poseFrom(def, p = PROPS) {
 /** A spot on a block, moved with the proportions so that a hand on the hip stays on the hip. */
 function touchPoint(w, on, [x, y, z], p) { const b = on === 'chest' ? [p.shoulders, p.torso] : on === 'pelvis' ? [p.hips, 1] : on === 'head' ? [p.head, p.head] : [1, p.legs]; return new V(x * b[0], y * b[1], z * (on === 'head' ? p.head : 0.5 + p.bulk / 2)).applyQuaternion(w.q).add(w.p); }
 
+/** Lay a hand that stands on the floor flat, palm down, fingers ahead, or backwards when it props the body up from behind. */
+function press(P, p, n) {
+  const W = fk(P, p), s = JOINTS[n].side, c = W.chest.q, w = W[n].p; if (w.y > 0.4) return;
+  const f = new V(0, 0, 1).applyQuaternion(c).add(new V(0, 1, 0).applyQuaternion(c)).setY(0); if (f.lengthSq() < 0.05) f.set(0, 0, 1); f.normalize(); const out = w.clone().sub(W.chest.p).setY(0); if (out.dot(f) < -0.5) f.copy(out.normalize());
+  const y = f.negate(), x = new V(0, s, 0); P.q[n] = local(W[JOINTS[n].parent].q, basis(x, y, new V().crossVectors(x, y)));
+}
+const seat = (P, p) => { const A = fk(P, p), W = A.pelvis; return Math.min(...LOW.pelvis.map(v => new V(...v).applyQuaternion(W.q).add(W.p).y), A.thighL.p.y - 0.3, A.thighR.p.y - 0.3); };
 /** Put the named feet and hands on the floor, then slide the pelvis until the weight sits over the base. */
-function settle(P, p, plant) {
+function settle(P, p, plant, low0 = []) {
   const { sit, still, ...ends } = plant; // still: the pose holds by itself, only bring the hands and feet down
-  const low = () => { const W = fk(P, p).pelvis; return Math.min(...LOW.pelvis.map(v => new V(...v).applyQuaternion(W.q).add(W.p).y)); };
+  const turn = Object.fromEntries(['footL', 'footR'].map(n => [n, fromQuat(n, P.q[n])[2] / R]));
   const set = () => {
-    if (sit) P.root.y -= low();
+    if (sit) P.root.y -= seat(P, p);
+    if (sit) for (const s of ['L', 'R']) if (!ends['foot' + s]) { // a resting leg lies on the floor, not in it
+      const T = fk(P, p), h = T['thigh' + s].p, u = T['shin' + s].p.clone().sub(h), len = u.length(), rise = 0.22 - h.y;
+      if (u.y < rise) { const to = u.clone().setY(0).setLength(Math.sqrt(Math.max(0, len * len - rise * rise))).setY(rise); P.q['thigh' + s] = local(T.pelvis.q, new Q().setFromUnitVectors(u.normalize(), to.normalize()).multiply(T['thigh' + s].q)); }
+      const n = 'foot' + s, W = fk(P, p), dip = Math.min(...footPoints(W, n).map(v => v.y), W[n].p.y - 0.15); if (dip < 0) { const q = P.q[n].clone(); reach(P, p, n, W[n].p.clone().setY(W[n].p.y - dip)); P.q[n] = q; }
+    }
     for (const [n, mode] of Object.entries(ends)) {
       const W = fk(P, p), at = W[n].p.clone();
       if (n.startsWith('foot')) {
-        const f = new V(0, 0, 1).applyQuaternion(W[n].q), yaw = Math.atan2(f.x, f.z), pitch = mode === 'ball' ? 0.7 : 0;
+        // the toes go where the knee points, plus the turn-out asked for; the sole lies flat or the heel lifts as far as the ankle needs
+        const sq = W[JOINTS[n].parent].q, x = new V(1, 0, 0).applyQuaternion(sq), yaw = Math.atan2(-x.z, x.x) + JOINTS[n].side * turn[n], down = new V(0, -1, 0).applyQuaternion(sq);
+        const lean = Math.atan2(-(down.x * Math.sin(yaw) + down.z * Math.cos(yaw)), -down.y), pitch = mode === 'ball' ? MathUtils.clamp(lean - 0.7, 0.7, 1.2) : 0;
         const q = new Q().setFromEuler(new Euler(pitch, yaw, 0, 'YXZ'));
         P.q[n] = local(W[JOINTS[n].parent].q, q);
         at.y = -Math.min(...FOOT_PTS.map(([x, z]) => new V(x, -FOOT_H, z).applyQuaternion(q).y));
@@ -96,13 +118,13 @@ function settle(P, p, plant) {
   for (let i = 0; i < 14; i++) {
     set();
     if (sit || still) continue;
-    const b = balance(P, p); if (!b.base.length) { dropToFloor(P, p); continue; }
+    const b = balance(P, p); if (!b.base.length) { dropToFloor(P, p, low0); continue; }
     const m = b.base.reduce((a, q) => [a[0] + q[0] / b.base.length, a[1] + q[1] / b.base.length], [0, 0]);
     const keep = fk(P, p); P.root.x += (m[0] - b.com.x) * 0.7; P.root.z += (m[1] - b.com.z) * 0.7;
     for (const n in ends) reach(P, p, n, keep[n].p);
-    dropToFloor(P, p);
+    dropToFloor(P, p, low0);
   }
-  set(); if (!sit) dropToFloor(P, p);
+  set(); if (!sit) dropToFloor(P, p, low0);
   const c = centreOfMass(fk(P, p)); P.root.x -= c.x; P.root.z -= c.z;
 }
 
@@ -139,16 +161,23 @@ const FOOT_PTS = [[-0.13, -0.24], [0.13, -0.24], [0.2, 0.6], [-0.2, 0.6], [0.14,
 export const footPoints = (W, n) => FOOT_PTS.map(([x, z]) => new V(x, -FOOT_H, z).applyQuaternion(W[n].q).add(W[n].p));
 
 const LOW = { pelvis: [[0, -0.34, 0.1], [0.4, -0.1, -0.44], [-0.4, -0.1, -0.44]], chest: [[0, 1, -0.46], [0, 1, 0.5]], head: [[0, 0.4, -0.46], [0, 0.78, 0], [0, 0.1, 0.42]] };
-function lowest(P, p) {
+/** Height of the lowest point of the figure. */
+export function lowest(P, p, skip = []) {
   const W = fk(P, p), ys = [];
   for (const s of ['L', 'R']) {
     ys.push(...footPoints(W, 'foot' + s).map(v => v.y), W['shin' + s].p.y - 0.2, W['fore' + s].p.y - 0.14);
-    ys.push(new V(0, -0.7, 0).applyQuaternion(W['hand' + s].q).add(W['hand' + s].p).y);
+    if (!skip.includes('hand' + s)) ys.push(new V(0, -0.7, 0).applyQuaternion(W['hand' + s].q).add(W['hand' + s].p).y); ys.push(W['arm' + s].p.y - 0.28, W['thigh' + s].p.y - 0.3);
   }
   for (const n in LOW) for (const v of LOW[n]) ys.push(new V(...v).applyQuaternion(W[n].q).add(W[n].p).y);
   return Math.min(...ys);
 }
-export function dropToFloor(P, p = PROPS) { P.root.y -= lowest(P, p); return P; }
+export function dropToFloor(P, p = PROPS, skip) { P.root.y -= lowest(P, p, skip); return P; }
+
+/** A pose between two others, 0..1. It never dips into the floor on the way. */
+export function blend(A, B, k, p = PROPS) {
+  const P = { root: A.root.clone().lerp(B.root, k), q: Object.fromEntries(NAMES.map(n => [n, A.q[n].clone().slerp(B.q[n], k)])) }, low = lowest(P, p), floor = Math.min(0, lowest(A, p), lowest(B, p));
+  if (low < floor) P.root.y += floor - low; return P;
+}
 
 /** Mirror the pose left to right. */
 export function mirror(P) {
@@ -195,7 +224,9 @@ export function reach(P, p, end, target) {
     const min = Math.sqrt(a * a + b * b + 2 * a * b * Math.cos(2.6));
     const d = MathUtils.clamp(to.length(), min, a + b - 1e-4), dir = to.normalize();
     let pole = perp(keep[lower].p.clone().sub(keep[upper].p), dir);
-    if (pole.length() < 0.02) pole = perp(new V(0, 0, isArm ? -1 : 1).applyQuaternion(W[upper].q), dir);
+    // a knee only bends forward and an elbow back; on a nearly straight limb the limb's own front decides
+    const front = perp(new V(0, 0, isArm ? -1 : 1).applyQuaternion(keep[upper].q), dir); pole.addScaledVector(front, Math.max(0, 0.25 - pole.dot(front)));
+    if (pole.length() < 1e-4) pole = perp(new V(0, 0, isArm ? -1 : 1), dir);
     pole.normalize();
     const c = (a * a + d * d - b * b) / (2 * a * d);
     const u = dir.clone().multiplyScalar(c).addScaledVector(pole, Math.sqrt(Math.max(0, 1 - c * c)));
@@ -323,8 +354,8 @@ export function balance(P, p) {
     const f = footPoints(W, 'foot' + s), down = f.filter(v => v.y < 0.12);
     if (down.length) feet[s] = down.reduce((a, v) => a.add(v), new V()).divideScalar(down.length);
     down.forEach(add);
-    for (const [n, r] of [['shin', 0.24], ['fore', 0.18]]) add(W[n + s].p.clone().setY(W[n + s].p.y - r));
-    add(new V(0, -0.5, 0).applyQuaternion(W['hand' + s].q).add(W['hand' + s].p));
+    for (const [n, r] of [['shin', 0.24], ['fore', 0.18], ['arm', 0.3], ['thigh', 0.32]]) add(W[n + s].p.clone().setY(W[n + s].p.y - r));
+    add(new V(0, -0.5, 0).applyQuaternion(W['hand' + s].q).add(W['hand' + s].p).add(new V(0, -0.06, 0)));
   }
   for (const n in LOW) for (const v of LOW[n]) add(new V(...v).applyQuaternion(W[n].q).add(W[n].p));
   if (!touch.length) return { state: 'air', com, base: [] };
@@ -351,7 +382,7 @@ export function wedge(W, p) {
 }
 
 /* ---------- saving ---------- */
-const r4 = x => Math.round(x * 1e4) / 1e4;
+const r4 = x => Math.round(x * 1e6) / 1e6;
 export const packPose = P => ({ root: P.root.toArray().map(r4), q: Object.fromEntries(NAMES.map(n => [n, P.q[n].toArray().map(r4)])) });
 /** Rebuild a pose from untrusted JSON; returns null when it is not one. */
 export function unpackPose(o) {

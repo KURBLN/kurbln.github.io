@@ -1,3 +1,4 @@
+import { MORE } from './more-poses.js';
 // plant: what stands on the floor. touch: a wrist is brought to a spot on another block, in that block's own frame.
 // Starting poses in slider degrees: masses [bend, tilt, turn], limbs [forward, outward, roll], elbows and knees [bend].
 export const POSES = {
@@ -37,9 +38,9 @@ export const POSES = {
   'Tree pose': { pelvis: [0, 2, 0], chest: [-3, -2, 0], neck: [0, 0, 0], head: [-2, 0, 0], armL: [150, 50, 0], foreL: [50], armR: [150, 50, 0], foreR: [50], thighL: [0, 4, -8], shinL: [1], footL: [0, 0, 8], thighR: [48, 68, -50], shinR: [122], footR: [30], plant: { footL: 'flat' }, touch: { handL: ['head', [0.2, 1.4, 0.02]], handR: ['head', [-0.2, 1.4, 0.02]] } },
   'Star jump': { pelvis: [-4, 0, 0], chest: [-8, 0, 0], neck: [-4, 0, 0], head: [-10, 0, 0], armL: [0, 120, 0], foreL: [6], armR: [0, 120, 0], foreR: [6], thighL: [6, 44, -10], shinL: [6], footL: [44], thighR: [6, 44, -10], shinR: [6], footR: [44], air: 1.3 },
   // low
-  'Cross-legged': { pelvis: [-8, 0, 0], chest: [18, 0, 0], neck: [4, 0, 0], head: [6, 0, 0], armL: [30, 26, 0], foreL: [46], armR: [30, 26, 0], foreR: [46], thighL: [82, 52, -46], shinL: [132], footL: [30], thighR: [78, 52, -46], shinR: [122], footR: [30], plant: { sit: true }, touch: { handL: ['shinL', [0, 0.2, 0.34]], handR: ['shinR', [0, 0.2, 0.34]] } },
+  'Cross-legged': { pelvis: [-8, 0, 0], chest: [18, 0, 0], neck: [4, 0, 0], head: [6, 0, 0], armL: [30, 26, 0], foreL: [46], armR: [30, 26, 0], foreR: [46], thighL: [82, 52, -46], shinL: [132], footL: [30], thighR: [78, 52, -46], shinR: [122], footR: [30], plant: { sit: true }, touch: { handL: ['thighL', [0, -1.2, 0.46]], handR: ['thighR', [0, -1.2, 0.46]] } },
   'Hugging the knees': { pelvis: [-14, 0, 0], chest: [46, 0, 0], neck: [20, 0, 0], head: [16, 0, 8], armL: [66, 20, 30], foreL: [60], armR: [66, 20, 30], foreR: [60], thighL: [132, 5, 0], shinL: [122], footL: [0], thighR: [128, 5, 0], shinR: [116], footR: [0], plant: { sit: true, footL: 'flat', footR: 'flat' }, touch: { handL: ['shinL', [-0.1, -0.62, 0.4]], handR: ['shinR', [0.1, -0.5, 0.46]] } },
-  'Sprint start': { pelvis: [84, 0, 0], chest: [14, 0, 0], neck: [-16, 0, 0], head: [-14, 0, 0], armL: [98, 10, 0], foreL: [4], handL: [-60, 0, 90], armR: [98, 10, 0], foreR: [4], handR: [-60, 0, 90], thighL: [128, 6, 0], shinL: [92], footL: [0], thighR: [92, 6, 0], shinR: [62], footR: [20], plant: { footL: 'ball', footR: 'ball', handL: 'floor', handR: 'floor' } },
+  'Sprint start': { pelvis: [96, 0, 0], chest: [18, 0, 0], neck: [-16, 0, 0], head: [-14, 0, 0], armL: [98, 10, 0], foreL: [4], handL: [-60, 0, 90], armR: [98, 10, 0], foreR: [4], handR: [-60, 0, 90], thighL: [151, 6, 0], shinL: [115], footL: [0], thighR: [108, 6, 0], shinR: [95], footR: [20], plant: { still: true, footL: 'ball', footR: 'ball', handL: 'floor', handR: 'floor' } },
   'Sitting on the heels': { pelvis: [2, 0, 0], chest: [4, 0, 0], neck: [6, 0, 0], head: [8, 0, 0], armL: [20, 8, 10], foreL: [48], armR: [20, 8, 10], foreR: [48], thighL: [60, 8, 0], shinL: [150], footL: [60], thighR: [60, 8, 0], shinR: [150], footR: [60], touch: { handL: ['thighL', [0, -1.0, 0.44]], handR: ['thighR', [0, -1.0, 0.44]] } },
   // on the floor
   'On all fours': { pelvis: [77, 0, 0], chest: [9, 0, 0], neck: [-12, 0, 0], head: [-18, 0, 0], armL: [66, 4, 0], foreL: [44], handL: [-72, 0, 90], armR: [66, 4, 0], foreR: [44], handR: [-72, 0, 90], thighL: [76, 6, 0], shinL: [88], footL: [56], thighR: [76, 6, 0], shinR: [88], footR: [56], plant: { still: true, handL: 'floor', handR: 'floor' } },
@@ -50,9 +51,18 @@ export const POSES = {
 /** How the starting poses are sorted in the panel. */
 export const GROUPS = {
   Standing: ['Contrapposto', 'Hands on hips', 'Arms crossed', 'Thinking', 'Pointing', 'Shrug', 'Overhead reach'],
-  Moving: ['Walk', 'Sprint', 'Leap', 'Pushing', 'Pulling', 'Carrying a load', 'Picking up'],
-  Sport: ['Throw', 'Lunge', 'Twist', 'Boxing guard', 'High kick', 'Archer', 'Sword strike', 'Football kick'],
-  Dance: ['Arabesque', 'Pirouette', 'Tree pose', 'Star jump'],
+  Moving: ['Walk', 'Sprint', 'Leap', 'Star jump'],
+  Gestures: [],
+  Work: ['Pushing', 'Pulling', 'Carrying a load', 'Picking up'],
+  Fighting: ['Boxing guard', 'High kick', 'Archer', 'Sword strike'],
+  Sport: ['Throw', 'Lunge', 'Twist', 'Football kick'],
+  Dance: ['Arabesque', 'Pirouette'],
+  Yoga: ['Tree pose'],
   'Sitting and kneeling': ['Crouch', 'Kneel', 'Sprint start', 'Sitting', 'Cross-legged', 'Hugging the knees', 'Sitting on the heels'],
   Floor: ['Reclining', 'On all fours', 'Push-up', 'Lying on the back', 'Lying on the front'],
+  'Ground work': [],
+  Fantasy: [],
 };
+/** German names of the poses in more-poses.js. */
+export const GERMAN = {};
+for (const [g, list] of Object.entries(MORE)) for (const [en, de, def] of list) { if (POSES[en]) throw new Error('two poses called ' + en); POSES[en] = def; GERMAN[en] = de; GROUPS[g].push(en); }

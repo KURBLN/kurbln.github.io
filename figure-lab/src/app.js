@@ -62,9 +62,9 @@ function cleanCam(c) { return c && [c.p, c.t].every(a => Array.isArray(a) && a.l
 const snap = () => JSON.stringify({ pose: S.packPose(pose), props });
 const persist = () => { clearTimeout(saveT); saveT = setTimeout(() => store.set({ pose: S.packPose(pose), props, view, library, cam: camState() }), 400); };
 const camState = () => ({ p: camera.position.toArray(), t: orbit.target.toArray(), fov: camera.fov });
-function remember() { halt(); past.push(snap()); if (past.length > 100) past.shift(); future = []; history(); }
+function remember() { settle(); halt(); past.push(snap()); if (past.length > 100) past.shift(); future = []; history(); }
 function history() { $('undo').disabled = !past.length; $('redo').disabled = !future.length; }
-function goBack(from, to) { if (!from.length) return; halt(); to.push(snap()); const s = JSON.parse(from.pop()); pose = S.unpackPose(s.pose); const same = JSON.stringify(s.props) === JSON.stringify(props); props = S.cleanProps(s.props); if (!same) fig.build(props); update(); history(); }
+function goBack(from, to) { if (!from.length) return; settle(); halt(); to.push(snap()); const s = JSON.parse(from.pop()); pose = S.unpackPose(s.pose); const same = JSON.stringify(s.props) === JSON.stringify(props); props = S.cleanProps(s.props); if (!same) fig.build(props); update(); history(); }
 
 /* ---------- figure update ---------- */
 function update() { W = S.fk(pose, props); fig.pose(W, pose, props); showRings(); helpers(); readings(); sliders(); dirty = true; persist(); }
@@ -150,17 +150,34 @@ function render() {
   rings.update(cam, h); draw(renderer, scene, cam, rings.lens, { weight: view.line * k * (brush ? 0.95 : 1), fade: clamp(k * 1.25, 0.3, 1), style: brush ? 1 : view.shade === 'tone' ? 0 : 0.5, reach: camera.position.distanceTo(W ? W.pelvis.p : orbit.target), onScale: f => { hatch.hGap.value *= f; hatch.hWide.value *= f; } });
 }
 let lastShort = 0, booted = false;
-function paint(t = 0) { stride(t); if (dirty) { dirty = false; render(); if (t - lastShort > 120) { lastShort = t; if (W) shortening(); } } }
+function paint(t = 0) { stride(t); morph(t); if (dirty) { dirty = false; render(); if (t - lastShort > 120) { lastShort = t; if (W) shortening(); } } }
 renderer.setAnimationLoop(paint);
-orbit.addEventListener('change', () => { dirty = true; if (booted) farUi(); }); orbit.addEventListener('start', leavePhoto); orbit.addEventListener('end', () => { shortening(); persist(); });
-canvas.addEventListener('keydown', e => { if (e.key.startsWith('Arrow')) { e.preventDefault(); const o = camera.position.clone().sub(orbit.target), s = new THREE.Spherical().setFromVector3(o); leavePhoto(); if (e.key === 'ArrowLeft') s.theta -= 0.12; if (e.key === 'ArrowRight') s.theta += 0.12; if (e.key === 'ArrowUp') s.phi -= 0.08; if (e.key === 'ArrowDown') s.phi += 0.08; s.makeSafe(); camera.position.copy(orbit.target).add(o.setFromSpherical(s)); orbit.update(); shortening(); e.stopImmediatePropagation(); } }, true);
+orbit.addEventListener('change', () => { dirty = true; if (booted) farUi(); }); orbit.addEventListener('start', () => { settle(); leavePhoto(); }); orbit.addEventListener('end', () => { shortening(); persist(); });
+canvas.addEventListener('keydown', e => { if (e.key.startsWith('Arrow')) { e.preventDefault(); settle(); const o = camera.position.clone().sub(orbit.target), s = new THREE.Spherical().setFromVector3(o); leavePhoto(); if (e.key === 'ArrowLeft') s.theta -= 0.12; if (e.key === 'ArrowRight') s.theta += 0.12; if (e.key === 'ArrowUp') s.phi -= 0.08; if (e.key === 'ArrowDown') s.phi += 0.08; s.makeSafe(); camera.position.copy(orbit.target).add(o.setFromSpherical(s)); orbit.update(); shortening(); e.stopImmediatePropagation(); } }, true);
 new ResizeObserver(() => { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; if (!inPhoto) camera.fov = Math.min(camera.fov, maxFov()); camera.updateProjectionMatrix(); if (inPhoto) photoCam(); paint(dirty = true); }).observe(stage);
+
+/* ---------- gliding from pose to pose ---------- */
+// The new pose counts at once, for saving and undo. Only the picture takes its time, and any touch brings it to the end.
+const calm = matchMedia('(prefers-reduced-motion:reduce)'); let glideOn = null;
+/** Run a change of pose and let the figure and the camera flow into it. */
+function glide(change, secs = 0.7) {
+  const from = glideOn?.shown || S.clonePose(pose), eyeAt = camera.position.clone(), to = orbit.target.clone(); glideOn = null; change(); if (calm.matches || drill || inPhoto || !booted) return;
+  glideOn = { from, shown: from, eyeAt, to, endEye: camera.position.clone(), endTo: orbit.target.clone(), t: 0, last: null, secs }; camera.position.copy(eyeAt); orbit.target.copy(to); dirty = true;
+}
+function show(P) { const real = pose; pose = P; W = S.fk(P, props); fig.pose(W, P, props); showRings(); helpers(); pose = real; }
+function morph(t) {
+  const g = glideOn; if (!g) return; const dt = g.last == null ? 0 : Math.min(0.12, (t - g.last) / 1000); g.last = t; g.t += dt / g.secs; if (g.t >= 1) return settle();
+  const k = g.t < 0.5 ? 4 * g.t ** 3 : 1 - (2 - 2 * g.t) ** 3 / 2; g.shown = S.blend(g.from, pose, k, props); show(g.shown);
+  orbit.target.lerpVectors(g.to, g.endTo, k); const a = new THREE.Spherical().setFromVector3(g.eyeAt.clone().sub(g.to)), b = new THREE.Spherical().setFromVector3(g.endEye.clone().sub(g.endTo)); let turn = b.theta - a.theta; if (turn > Math.PI) turn -= 2 * Math.PI; if (turn < -Math.PI) turn += 2 * Math.PI;
+  camera.position.setFromSpherical(new THREE.Spherical(a.radius + (b.radius - a.radius) * k, a.phi + (b.phi - a.phi) * k, a.theta + turn * k)).add(orbit.target); camera.lookAt(orbit.target); dirty = true;
+}
+function settle() { const g = glideOn; if (!g) return; glideOn = null; camera.position.copy(g.endEye); orbit.target.copy(g.endTo); orbit.update(); if (pace.on) showStep(); else update(); shortening(); }
 
 /* ---------- posing by hand ---------- */
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(); let grab = null;
 const aimRay = e => { const r = canvas.getBoundingClientRect(); const c = eye(), L = rings.lens, [X, Y] = toPlane((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2, L); ndc.set(X / (L.T * L.a), Y / L.T); ray.setFromCamera(ndc, c); };
 canvas.addEventListener('pointerdown', e => {
-  if (e.button || grab || drill) return; const r = ringAt(e); if (r) { halt(); e.stopImmediatePropagation(); startRing(e, r); return; } aimRay(e); const hit = ray.intersectObjects(fig.meshes().filter(m => m.visible), false)[0];
+  settle(); if (e.button || grab || drill) return; const r = ringAt(e); if (r) { halt(); e.stopImmediatePropagation(); startRing(e, r); return; } aimRay(e); const hit = ray.intersectObjects(fig.meshes().filter(m => m.visible), false)[0];
   if (!hit) { pickBlock(false); return; } halt(); e.stopImmediatePropagation(); const n = hit.object.userData.joint; choose(n); try { canvas.setPointerCapture(e.pointerId); } catch { /* pointer already gone */ }
   grab = { id: e.pointerId, n, at: hit.point.clone(), from: S.clonePose(pose), W, moved: false, x: e.clientX, y: e.clientY };
   plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(new V()), hit.point);
@@ -219,7 +236,7 @@ function sliders(force) {
   }
   spec.forEach((_, i) => { const r = $('j' + i); if (!editing) r.value = v[i]; r.previousElementSibling.textContent = Math.round(r.value) + '°'; });
 }
-let editing = false;
+let editing = false, lastPick = '';
 
 /* ---------- photo ---------- */
 let reading = false;
@@ -266,9 +283,16 @@ function sketch(P, p, az = 38) {
   return svg('svg', { viewBox: [(lo(0) + hi(0) - size) / 2, hi(1) - size, size, size].map(v => v.toFixed(2)).join(' '), stroke: 'currentColor', fill: 'currentColor', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, ...lines(far, 0.45), svg('polygon', { points: trunk.map(f).join(' '), 'stroke-width': 0.2 }), svg('polyline', { points: `${f(at(X.neck.p))} ${f(head)}`, 'stroke-width': 0.3 }), svg('ellipse', { cx: head[0].toFixed(2), cy: head[1].toFixed(2), rx: 0.34, ry: 0.44, stroke: 'none' }), ...lines(far === 'L' ? 'R' : 'L', 1));
 }
 const tile = (name, P, p, pick) => el('button', { onclick: pick }, sketch(P, p), el('span', { textContent: tr(name) }));
-function usePose(k) { remember(); pose = S.poseFrom(POSES[k], props); leavePhoto(); update(); keepAngle(); }
+function usePose(k) { leavePhoto(); glide(() => { remember(); pose = S.poseFrom(POSES[k], props); update(); keepAngle(); }); }
 function showGroup(g) { $('presets').replaceChildren(...GROUPS[g].map(k => tile(k, S.poseFrom(POSES[k]), S.PROPS, () => usePose(k)))); }
-choice('groups', Object.keys(GROUPS).map(g => [g, g]), 'Standing', showGroup); showGroup('Standing');
+const markGroup = choice('groups', Object.keys(GROUPS).map(g => [g, g]), 'Standing', g => { $('find').value = ''; showGroup(g); }); showGroup('Standing'); let group = 'Standing';
+$('groups').addEventListener('click', e => { group = e.target.dataset.v || group; });
+const plain = s => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+$('find').oninput = e => { // finds the name in either language, or the kind
+  const q = plain(e.target.value.trim()); if (!q) { markGroup(group); showGroup(group); return; } markGroup(null);
+  const hits = Object.entries(GROUPS).flatMap(([g, l]) => l.filter(k => [k, tr(k), g, tr(g)].some(x => plain(x).includes(q)))); $('presets').replaceChildren(...hits.slice(0, 60).map(k => tile(k, S.poseFrom(POSES[k]), S.PROPS, () => usePose(k)))); if (!hits.length) $('presets').append(el('p', { className: 'none', textContent: tr('No pose by that name. Try another word.') }));
+};
+$('surprise').onclick = () => { const all = Object.keys(POSES); let k; do k = all[Math.floor(Math.random() * all.length)]; while (k === lastPick); lastPick = k; usePose(k); say(tr(k)); };
 
 /* ---------- walk cycle ---------- */
 function halt() { // whatever changes the pose ends the walk; the figure keeps the moment it was in
@@ -279,19 +303,19 @@ function showStep() { // one moment of the walk, without the work a lasting pose
   pose = walk(view.walk, pace.t, props); W = S.fk(pose, props); fig.pose(W, pose, props); const gone = pace.t * travel(view.walk, props); grid.position.z = view.room ? 0 : -((pace.way + gone) % 4); showRings(); helpers(); readings(); walkUi(); dirty = true;
 }
 function enter() { if (pace.on) return; remember(); leavePhoto(); pickBlock(false); pace.on = true; pace.way = 0; pose = walk(view.walk, 0, props); W = S.fk(pose, props); keepAngle(); }
-function goTo(t) { enter(); pace.play = false; pace.t = t; showStep(); sliders(); persist(); $('phases').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', Math.abs(b.dataset.t - t) < 1e-6)); }
+function goTo(t) { if (glideOn) settle(); enter(); pace.play = false; pace.t = t; showStep(); sliders(); persist(); $('phases').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', Math.abs(b.dataset.t - t) < 1e-6)); }
 function stride(t) {
   const dt = Math.min(0.1, (t - pace.last) / 1000); pace.last = t; if (!pace.play || !(dt > 0)) return;
   const n = pace.t + dt / WALKS[view.walk].secs * view.pace / 100; if (n >= 1) pace.way += travel(view.walk, props) * Math.floor(n); pace.t = n % 1; showStep();
 }
-$('play').onclick = () => { if (pace.play) { pace.play = false; showStep(); sliders(); persist(); return; } enter(); $('phases').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', false)); pace.play = true; walkUi(); };
+$('play').onclick = () => { if (pace.play) { pace.play = false; showStep(); sliders(); persist(); return; } if (!pace.on) glide(enter); $('phases').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', false)); pace.play = true; walkUi(); };
 $('phase').oninput = e => goTo(Math.min(0.9999, e.target.value / 100)); $('pace').value = view.pace; $('pace').oninput = e => { view.pace = +e.target.value; walkUi(); persist(); };
-function showPhases() { $('phases').replaceChildren(...[0, 0.5].flatMap(h => KEYS.map(([k, t]) => { const b = tile(k, walk(view.walk, t + h), S.PROPS, () => goTo(t + h)); b.replaceChild(sketch(walk(view.walk, t + h), S.PROPS, 90), b.firstChild); b.dataset.t = t + h; b.setAttribute('aria-pressed', false); return b; }))); }
+function showPhases() { $('phases').replaceChildren(...[0, 0.5].flatMap(h => KEYS.map(([k, t]) => { const b = tile(k, walk(view.walk, t + h), S.PROPS, () => glide(() => goTo(t + h), 0.4)); b.replaceChild(sketch(walk(view.walk, t + h), S.PROPS, 90), b.firstChild); b.dataset.t = t + h; b.setAttribute('aria-pressed', false); return b; }))); }
 choice('gaits', Object.keys(WALKS).map(k => [k, k]), view.walk, v => { view.walk = v; showPhases(); if (pace.on) pace.play ? showStep() : goTo(pace.t); else persist(); }); showPhases(); walkUi();
 
 function keepAngle() { const s = new THREE.Spherical().setFromVector3(camera.position.clone().sub(orbit.target)); frame(s.theta / D, 90 - s.phi / D); shortening(); }
 $('joint').append(...S.NAMES.map(n => el('option', { value: n, textContent: tr(S.JOINTS[n].label) }))); $('joint').onchange = e => choose(e.target.value);
-$('zero').onclick = () => { remember(); pose.q[chosen].identity(); update(); }; $('mirror').onclick = () => { remember(); pose = S.mirror(pose); update(); }; $('floor').onclick = () => { remember(); S.dropToFloor(pose, props); update(); };
+$('zero').onclick = () => glide(() => { remember(); pose.q[chosen].identity(); update(); }, 0.4); $('mirror').onclick = () => glide(() => { remember(); pose = S.mirror(pose); update(); }); $('floor').onclick = () => glide(() => { remember(); S.dropToFloor(pose, props); update(); }, 0.4);
 const PLABEL = { torso: 'Torso length', shoulders: 'Shoulder width', hips: 'Hip width', arms: 'Arm length', legs: 'Leg length', head: 'Head size', bulk: 'Heaviness', form: 'Male to female form' };
 function propSliders() { $('figures').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.v === 'female') === props.form > 0.5)); $('props').replaceChildren(...Object.keys(PLABEL).map(k => { const o = el('output', { textContent: Math.round(props[k] * 100) + '%' }), r = el('input', { type: 'range', min: k === 'form' ? 0 : 75, max: k === 'form' ? 100 : 130, value: Math.round(props[k] * 100), id: 'p-' + k }); r.addEventListener('pointerdown', remember); r.oninput = () => { props = { ...props, [k]: r.value / 100 }; o.textContent = r.value + '%'; refit(); }; return el('label', { className: 's' }, tr(PLABEL[k]), o, r); })); }
 function refit() { if (pace.on) { fig.build(props); markFigure(props.form > 0.5 ? 'female' : 'male'); showStep(); persist(); return; } const up = S.balance(pose, props).state === 'air' ? 0.5 : 0; fig.build(props); S.dropToFloor(pose, props); pose.root.y += up; markFigure(props.form > 0.5 ? 'female' : 'male'); update(); }
@@ -328,7 +352,7 @@ function wide(mm, curve, az, el_, near, bow = 'round', ex = 0, ey = 0) { held = 
 $('wides').append(...[['Fisheye above', 12, 90, 30, 50, 0.7], ['Fisheye below', 12, 90, 28, -32, 0.72], ['Fisheye close', 10, 100, 20, 6, 0.74], ['Towering', 12, 85, 24, -22, 0.8, 'tall', 0, -0.55], ['Panorama', 14, 90, 30, 10, 0.85, 'wide', 0, 0], ['Normal lens']].map(([t, ...a]) => el('button', { textContent: tr(t), onclick: () => { if (a.length) wide(...a); else plainLens(); lensUi(); } })));
 lensUi();
 for (const k of ['axes', 'ghost', 'plumb', 'grid', 'room', 'cast', 'handles', 'notes']) { $(k).checked = view[k]; $(k).onchange = e => { view[k] = e.target.checked; looks(); readings(); persist(); }; }
-$('undo').onclick = () => { goBack(past, future); propSliders(); }; $('redo').onclick = () => { goBack(future, past); propSliders(); };
+$('undo').onclick = () => { glide(() => goBack(past, future), 0.4); propSliders(); }; $('redo').onclick = () => { glide(() => goBack(future, past), 0.4); propSliders(); };
 addEventListener('keydown', e => {
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
@@ -339,8 +363,8 @@ addEventListener('keydown', e => {
 });
 
 /* ---------- pictures ---------- */
-function thumb() { const ringsOn = rings.on; rings.on = false; const w = 200, h = 250, c = el('canvas', { width: w, height: h }), x = c.getContext('2d'); x.fillStyle = PAPERS[view.paper]; x.fillRect(0, 0, w, h); render(); const k = Math.max(w / canvas.width, h / canvas.height) * (canvas.width > canvas.height ? 1 : 0.9); x.drawImage(canvas, (w - canvas.width * k) / 2, (h - canvas.height * k) / 2, canvas.width * k, canvas.height * k); rings.on = ringsOn; return c.toDataURL('image/jpeg', 0.78); }
-async function picture(linesOnly) {
+function thumb() { settle(); const ringsOn = rings.on; rings.on = false; const w = 200, h = 250, c = el('canvas', { width: w, height: h }), x = c.getContext('2d'); x.fillStyle = PAPERS[view.paper]; x.fillRect(0, 0, w, h); render(); const k = Math.max(w / canvas.width, h / canvas.height) * (canvas.width > canvas.height ? 1 : 0.9); x.drawImage(canvas, (w - canvas.width * k) / 2, (h - canvas.height * k) / 2, canvas.width * k, canvas.height * k); rings.on = ringsOn; return c.toDataURL('image/jpeg', 0.78); }
+async function picture(linesOnly) { settle();
   const w = stage.clientWidth, h = stage.clientHeight, old = renderer.getPixelRatio(), max = renderer.capabilities.maxTextureSize, k = Math.min(+$('size').value * Math.max(1, old), max / w, max / h), st = view.stage;
   try {
     fig.select(null); rings.on = false; if (linesOnly) { plainPaper = true; hatch.hPaper.value.set(0xffffff); fig.flat.color.set(0xffffff); if (!['hatch', 'brush'].includes(view.shade)) fig.show(Math.min(st, 4)); floor.visible = false; } renderer.setPixelRatio(k); renderer.setSize(w, h, false); render();
@@ -359,13 +383,13 @@ async function give(filename, make) {
   } catch (e) { console.warn(e); if (!/declin|cancel|denied/i.test(`${e?.code} ${e?.message}`)) say('That file could not be saved. Try a smaller picture size.', true); }
 }
 $('png').onclick = () => give('bridgman-figure.png', () => picture(false)); $('lines').onclick = () => give('bridgman-lines.png', () => picture(true));
-$('obj').onclick = () => give('bridgman-figure.obj', () => { const g = new THREE.Group(); fig.root.updateMatrixWorld(true); for (const m of fig.meshes()) { const c = new THREE.Mesh(m.geometry.clone().applyMatrix4(m.matrixWorld)); c.name = m.userData.joint; g.add(c); } return new Blob([new OBJExporter().parse(g)], { type: 'text/plain' }); });
+$('obj').onclick = () => give('bridgman-figure.obj', () => { settle(); const g = new THREE.Group(); fig.root.updateMatrixWorld(true); for (const m of fig.meshes()) { const c = new THREE.Mesh(m.geometry.clone().applyMatrix4(m.matrixWorld)); c.name = m.userData.joint; g.add(c); } return new Blob([new OBJExporter().parse(g)], { type: 'text/plain' }); });
 
 /* ---------- library ---------- */
 const entry = name => ({ name, pose: S.packPose(pose), props: { ...props }, cam: camState(), thumb: thumb() });
 function open(x) { remember(); pose = S.unpackPose(x.pose); props = S.cleanProps(x.props); fig.build(props); propSliders(); leavePhoto(); update(); useCam(x.cam); shortening(); }
 const tx = n => (Object.hasOwn(POSES, n) ? tr(n) : n); // starting poses keep their English name in files
-function cards(box, list, del) { $(box).replaceChildren(...list.map((x, i) => { const b = el('button', { onclick: () => open(x), title: tr('Open {name}', { name: tx(x.name) }) }, x.thumb ? el('img', { src: x.thumb, alt: '' }) : '', el('span', { textContent: tx(x.name) })), d = el('div', {}, b); if (del) { const k = el('button', { className: 'x', textContent: '×', onclick: () => { const [gone] = library.splice(i, 1); showLibrary(); store.set({ ...store.get(), library }); say(tr('Deleted {name}', { name: gone.name })); } }); k.setAttribute('aria-label', tr('Delete {name}', { name: x.name })); d.append(k); } return d; })); }
+function cards(box, list, del) { $(box).replaceChildren(...list.map((x, i) => { const b = el('button', { onclick: () => glide(() => open(x)), title: tr('Open {name}', { name: tx(x.name) }) }, x.thumb ? el('img', { src: x.thumb, alt: '' }) : '', el('span', { textContent: tx(x.name) })), d = el('div', {}, b); if (del) { const k = el('button', { className: 'x', textContent: '×', onclick: () => { const [gone] = library.splice(i, 1); showLibrary(); store.set({ ...store.get(), library }); say(tr('Deleted {name}', { name: gone.name })); } }); k.setAttribute('aria-label', tr('Delete {name}', { name: x.name })); d.append(k); } return d; })); }
 function showLibrary() { cards('saved', library, true); $('none').hidden = library.length > 0; }
 $('saveForm').onsubmit = e => { e.preventDefault(); fig.select(null); const x = entry($('name').value.trim() || tr('Pose {n}', { n: library.length + 1 })); pickBlock(picked); library.unshift(x); if (!store.set({ ...store.get(), library })) say('This browser is not keeping data, so export your poses before you leave.', true); else say(tr('Saved {name}', { name: x.name })); $('name').value = ''; showLibrary(); dirty = true; };
 const code = () => JSON.stringify({ bridgman: 1, poses: [{ name: 'Pose', pose: S.packPose(pose), props, cam: camState() }] });
@@ -382,7 +406,7 @@ function take(text) {
 $('useCode').onclick = () => take($('code').value); $('loadFile').onclick = () => $('poseFile').click(); $('poseFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) f.size > 20e6 ? say('That file is too large to be a pose file.', true) : take(await f.text()); };
 
 /* ---------- timed practice ---------- */
-let drill = null, lastPick = '';
+let drill = null;
 const rnd = (a, b) => a + Math.random() * (b - a);
 function randomPose() {
   let k; const keys = Object.keys(POSES); do { k = keys[Math.floor(Math.random() * keys.length)]; } while (k === lastPick); lastPick = k;
