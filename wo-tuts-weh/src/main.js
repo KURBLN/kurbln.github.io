@@ -140,6 +140,7 @@ addEventListener('keydown', e => { if (run && e.key === 'Escape') runBar.querySe
 addEventListener('hashchange', () => route()); document.addEventListener('visibilitychange', () => { if (!document.hidden && run) awake(true); });
 
 /* ---- go ---- */
+if (location.protocol === 'https:') navigator.serviceWorker?.register('./sw.js').catch(() => {}); // works offline; sw.js is written when the page is published
 words(); route(true);
 try {
   const { createView } = await import('./view.js'); view = createView(canvas); view.setLook(keep.look); view.v.who = keep.who; view.setWho(keep.who); drawTools(); figure(0);
