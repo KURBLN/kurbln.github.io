@@ -51,6 +51,9 @@ const SPLIT = (f, k, b, kb) => def([leg(f, 5, 0, k, 0, 0, 2), leg(b, 5, 0, kb, 0
 const ZSIT = (lean, round) => def([leg(86, 14, -78, 92, 20, 0, 0), leg(12, 72, 4, 98, 40, 0, 0), { sit: true }], [lean, 0, 6, round, 0, 8, 2, 0, 0, 4, 0, 0], down(1.5, 1.9, [60, 10, 0, 20]), down(0.1, 2.3, [60, -6, 0, 20]));
 /** Both palms flat on a wall that stands z ahead of a foot, fingers up. */
 const palms = (foot, z, down = 0.15) => (P, p) => { const W = S.fk(P, p), at = W[foot].p.z + z; for (const s of ['L', 'R']) { const n = 'hand' + s, k = SIDE[s], a = W['arm' + s].p, y = new V(0, -1, 0), x = new V(0, 0, -k), q = new Q().setFromRotationMatrix(new Matrix4().makeBasis(x, y, new V().crossVectors(x, y))); S.reach(P, p, n, new V(a.x, a.y - down, at)); setWorld(P, p, n, q); } };
+const HEART = on('chest', 0.06, 0.95, 0.46, [0, 24, 50, 100]), NAPE = on('head', 0.16, 0.2, -0.46, [60, 70, 0, 130]), FOLD = on('head', 0.16, 0.2, -0.46, [112, 16, 10, 140]);
+/** In a door frame, one foot ahead, the forearm upright against the frame. */
+const DOOR = (f, k, b, kb, turn, [swing, out]) => def([leg(f, 5, 0, k, 0, 0, 2), leg(b, 5, 0, kb, 0, 0, 2), { still: true, footL: 'flat', footR: 'ball' }], [2, 0, turn * 0.5, 0, 0, turn, 2, 0, 0, 0, 0, 0], [swing, out, -90, 90, 0, 'F'], [2, 14, 0, 10]);
 const both = (...f) => (P, p) => f.forEach(g => g(P, p)), lie = () => {};
 /** Up onto the balls of the feet, the whole body with them. */
 const rise = a => (P, p) => { for (const n of ['footL', 'footR']) P.q[n].multiply(new Q().setFromAxisAngle(new V(1, 0, 0), a * D)); };
@@ -122,6 +125,12 @@ export const MOVES = {
   pushHold: { keys: [def([leg(-4, 5, 0, 62, 50, 0, 0), leg(-4, 5, 0, 62, 50, 0, 0), FOUR], [55, 0, 0, 2, 0, 0, -6, 0, 0, -8, 0, 0], [58, 12, 0, 8, -72, 0, 90], [58, 12, 0, 8, -72, 0, 90]), def([leg(-4, 5, 0, 62, 50, 0, 0), leg(-4, 5, 0, 62, 50, 0, 0), FOUR], [70, 0, 0, 2, 0, 0, -8, 0, 0, -10, 0, 0], [0, 12, 0, 86, -72, 0, 90], [0, 12, 0, 86, -72, 0, 90])], hold: ['shinL', 'shinR'], fix: ['handL', 'handR'], way: [[1, 3, 20], [0, 3, 15]], rest: 1, reps: 2, eye: [64, 8] },
   zSit: { keys: [ZSIT(-2, 2), ZSIT(12, 24)], hold: ['pelvis'], fix: ['footL', 'footR'], way: [[1, 4, 6], [0, 3, 2]], reps: 6, both: true, eye: [-55, 20] },
   latPost: { keys: [def([leg(6, 6, 0, 10, 0, 0, 4), leg(6, 6, 0, 10, 0, 0, 4), { still: true, ...FLAT }], [0, 0, 0, 2, 0, 0, 2, 0, 0, 0, 0, 0], [88, 2, 0, 4, 20, 'I'], [2, 12, 0, 8]), def([leg(94, 6, 0, 40, 0, 0, 4), leg(84, 6, 0, 26, 0, 0, 4), { still: true, ...FLAT }], [56, 0, 8, 6, 0, 14, 4, 0, 0, 2, 0, 0], [146, 4, 0, 4, 20, 'I'], [60, 4, 0, 10])], hold: ['footL', 'footR'], fix: ['footL', 'footR'], props: [{ k: 'post', key: 1, on: 'handL', at: [0, -0.3, 0] }], way: [[1, 4, 20], [0, 3, 15]], rest: 1, reps: 2, both: true, eye: [66, 8] },
+
+  /* ---- for the front of the ribcage, once a doctor has ruled out the heart ---- */
+  bellyBreath: { keys: [def(HOOK, LIE(9, 5), BELLY, HEART), def(HOOK, LIE(9, 5), BELLY, HEART)], lung: [0, 0.35], hold: ['pelvis'], fix: ['footL', 'footR'], props: [{ k: 'pillow', on: 'head', at: [0, 0.35, 0] }], way: [[1, 4, 0.5], [0, 6, 0.5]], reps: 8, eye: [58, 26] },
+  bladeSqueeze: { keys: [def(LOTUS, UPRIGHT, [26, 8, 0, 92, 0, 'I'], [26, 8, 0, 92, 0, 'I']), def(LOTUS, [-4, 0, 0, 0, 0, 0, 2, 0, 0, 2, 0, 0], [-34, 20, 0, 96, 0, 'I'], [-34, 20, 0, 96, 0, 'I'])], hold: ['pelvis'], fix: [], way: [[1, 2, 5], [0, 2, 2]], reps: 10, eye: [128, 12] },
+  chestRoll: { keys: [def(LOTUS, [-4, 0, 0, -12, 0, 0, -2, 0, 0, -4, 0, 0], NAPE, NAPE), def(LOTUS, [-2, 0, 0, 34, 0, 0, 16, 0, 0, 14, 0, 0], FOLD, FOLD)], hold: ['pelvis'], fix: [], way: [[1, 3, 1], [0, 4, 2]], reps: 6, eye: [68, 8] },
+  doorChest: { keys: [DOOR(22, 12, -14, 10, 0, [10, 88]), DOOR(40, 44, -24, 14, -18, [-16, 88])], hold: ['footL'], fix: ['footL', 'footR', 'handL'], props: [{ k: 'post', key: 0, on: 'foreL', at: [0, -0.4, 0.28] }], way: [[1, 4, 30], [0, 3, 10]], rest: 1, reps: 3, both: true, eye: [52, 8] },
 };
 export const IDS = Object.keys(MOVES);
 

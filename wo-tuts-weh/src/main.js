@@ -15,6 +15,8 @@ const store = () => { try { localStorage.setItem(KEY, JSON.stringify(keep)); } c
 let L = 0; const t = (k, o = {}) => UI[k][L].replace(/\{(\w)\}/g, (_, x) => o[x]), mt = id => { const m = MOVES_TEXT[id]; return { name: m.name[L], why: m.why[L], steps: m.steps[L], feel: m.feel[L], easy: m.easy[L], cues: m.cues[L], care: m.care?.[L], src: m.src }; };
 const careful = m => (m.care ? `<div class="warn"><h3>${t('dont')}</h3><p class="plain">${m.care}</p></div>` : '');
 const regionName = (id, side) => REGIONS_TEXT[id].name[L] + (REGIONS[id].pair && side ? ` ${UI.of[side][L]}` : ''), reps = id => keep.reps[id] ?? MOVES[id].reps;
+// The chest shows its exercises only after the question whether a doctor has checked it; asked again on every visit.
+let checked = false; const shut = () => REGIONS[reg.id]?.gate && !checked, rule = () => REGIONS_TEXT[reg.id]?.rule?.[L] ?? t('rule');
 const reg = { id: null, side: 'L' }; let move = null, view, playing = true, run = null, cur = null, done = null;
 
 /* ---- drawing the panel ---- */
@@ -27,22 +29,22 @@ const sides = (on, all) => `<div class="seg" role="group" aria-label="${t('side'
 
 function drawPanel(focus) {
   const r = reg.id && REGIONS[reg.id]; let h = '';
-  if (run && run.list[run.i]) { const it = run.list[run.i], m = mt(it.id); h = `<h2>${m.name}</h2><p class="lead">${m.why}</p><ol class="how">${m.steps.map(s => `<li><span>${s}</span></li>`).join('')}</ol>${careful(m)}<div class="facts"><div><h3>${t('feel')}</h3><p>${m.feel}</p></div><div><h3>${t('easy')}</h3><p>${m.easy}</p></div></div><p>${t('rule')}</p>${run.list[run.i + 1] ? `<p class="soft">${t('next')}: ${mt(run.list[run.i + 1].id).name}${MOVES[run.list[run.i + 1].id].both ? `, ${UI.of[run.list[run.i + 1].side][L]}` : ''}</p>` : ''}`; }
-  else if (done) h = `<button class="back" data-go="${reg.id}">← ${regionName(reg.id, reg.side)}</button><h2>${t('done')}</h2>${done.said ? `<p class="lead">${t('said' + done.said[0].toUpperCase() + done.said.slice(1))}</p><button class="back" data-go="">${t('body')}</button>` : `<p class="lead">${t('ask')}</p><div class="feel">${['better', 'same', 'worse'].map(k => `<button data-feel="${k}">${t(k)}</button>`).join('')}</div>`}`;
+  if (run && run.list[run.i]) { const it = run.list[run.i], m = mt(it.id); h = `<h2>${m.name}</h2><p class="lead">${m.why}</p><ol class="how">${m.steps.map(s => `<li><span>${s}</span></li>`).join('')}</ol>${careful(m)}<div class="facts"><div><h3>${t('feel')}</h3><p>${m.feel}</p></div><div><h3>${t('easy')}</h3><p>${m.easy}</p></div></div><p>${rule()}</p>${run.list[run.i + 1] ? `<p class="soft">${t('next')}: ${mt(run.list[run.i + 1].id).name}${MOVES[run.list[run.i + 1].id].both ? `, ${UI.of[run.list[run.i + 1].side][L]}` : ''}</p>` : ''}`; }
+  else if (done) h = `<button class="back" data-go="${reg.id}">← ${regionName(reg.id, reg.side)}</button><h2>${t('done')}</h2>${done.said ? `<p class="lead">${(done.said === 'worse' && REGIONS_TEXT[reg.id].worse?.[L]) || t('said' + done.said[0].toUpperCase() + done.said.slice(1))}</p><button class="back" data-go="">${t('body')}</button>` : `<p class="lead">${t('ask')}</p><div class="feel">${['better', 'same', 'worse'].map(k => `<button data-feel="${k}">${t(k)}</button>`).join('')}</div>`}`;
   else if (move) {
     const m = mt(move), M = MOVES[move], l = r.moves, i = l.indexOf(move);
     h = `<button class="back" data-go="${reg.id}">← ${regionName(reg.id, reg.side)}</button><h2>${m.name}</h2><p class="lead">${m.why}</p>${M.both ? sides(reg.at, false) : ''}
 <ol class="how">${m.steps.map(s => `<li><span>${s}</span></li>`).join('')}</ol>${careful(m)}
 <div class="step"><h3>${t('reps')}${M.both ? `, ${t('perSide')}` : ''}</h3><button data-rep="-1" aria-label="${t('less')}">−</button><output>${reps(move)}</output><button data-rep="1" aria-label="${t('plus')}">+</button></div>
 <div class="start"><button class="go" data-run="one">${t('go')}</button></div>
-<div class="facts"><div><h3>${t('feel')}</h3><p>${m.feel}</p></div><div><h3>${t('easy')}</h3><p>${m.easy}</p></div></div><p>${t('rule')}</p>
+<div class="facts"><div><h3>${t('feel')}</h3><p>${m.feel}</p></div><div><h3>${t('easy')}</h3><p>${m.easy}</p></div></div><p>${rule()}</p>
 <p class="small soft">${t('source')}: ${m.src.map(link).join(', ')}</p>
 <div class="walk"><button data-move="${l[(i + l.length - 1) % l.length]}">← ${t('prev')}</button><button data-move="${l[(i + 1) % l.length]}">${t('next')} →</button></div>`;
   } else if (reg.id) {
     const round = r.moves.slice(0, ROUND), rest = r.moves.slice(ROUND), log = keep.log.filter(x => x.r === reg.id).slice(-3).reverse(), T = REGIONS_TEXT[reg.id];
     h = `<button class="back" data-go="">← ${t('body')}</button><h2>${T.name[L]}</h2>${r.pair ? sides(reg.side, true) : ''}`;
-    if (r.warn) h += `<p class="lead">${t('noEx')}</p>${warning(reg.id)}<div><button data-go="${T.other}">${t('other', { r: REGIONS_TEXT[T.other].name[L] })}</button></div>`;
-    else h += `${warning(reg.id)}${T.care ? `<p>${T.care[L]}</p>` : ''}<div class="start"><button class="go" data-run="all">${t('round')}</button><span>${t('minutes', { n: round.length, m: mins(round) })}</span></div><ul class="moves">${round.map(row).join('')}</ul>${rest.length ? `<h3>${t('more')}</h3><ul class="moves">${rest.map(row).join('')}</ul>` : ''}<p>${t('rule')}</p>`;
+    if (shut()) h += `<p class="lead">${t('noEx')}</p>${warning(reg.id)}<div class="gate"><h3>${t('gateHead')}</h3><p>${T.gate[L]}</p><button data-checked="1">${t('gateYes')}</button></div><div><button data-go="${T.other}">${t('other', { r: REGIONS_TEXT[T.other].name[L] })}</button></div>`;
+    else h += `${warning(reg.id)}${T.care ? `<p>${T.care[L]}</p>` : ''}<div class="start"><button class="go" data-run="all">${t('round')}</button><span>${t('minutes', { n: round.length, m: mins(round) })}</span></div><ul class="moves">${round.map(row).join('')}</ul>${rest.length ? `<h3>${t('more')}</h3><ul class="moves">${rest.map(row).join('')}</ul>` : ''}<p>${rule()}</p>`;
     if (log.length) h += `<div><h3>${t('last')}</h3><ul class="log">${log.map(x => `<li><span>${new Date(x.t).toLocaleDateString(keep.lang === 'de' ? 'de-DE' : 'en-GB', { day: 'numeric', month: 'long' })}</span><span>${t(x.f)}</span></li>`).join('')}</ul><button class="back small" data-forget="1">${t('forget')}</button></div>`;
     if (T.src.length) h += `<p class="small soft">${t('source')}: ${T.src.map(link).join(', ')}</p>`;
   } else h = `<h1>${t('title')}</h1><p class="lead">${t('lead')}</p><p class="soft">${t('turn')}</p><div><h3>${t('list')}</h3><div class="parts">${REGION_IDS.map(id => `<button data-go="${id}">${REGIONS_TEXT[id].name[L]}</button>`).join('')}</div></div>`;
@@ -56,7 +58,7 @@ function drawTools() {
   const x = panel.querySelector('.extras'); if (x) x.innerHTML = extras();
 }
 const refocus = q => { for (const b of document.querySelectorAll(q)) if (b.offsetParent) return b.focus(); };
-function drawAbout() { const list = [...new Set([...Object.values(MOVES_TEXT), ...Object.values(REGIONS_TEXT)].flatMap(x => x.src))]; about.innerHTML = `<h2>${t('about')}</h2>${UI.aboutText[L].map(([a, b]) => `<h3>${a}</h3><p>${b}</p>`).join('')}<h3>${t('sources')}</h3><ul>${list.map(k => `<li>${link(k)}</li>`).join('')}</ul><button data-shut="1">${t('close')}</button>`; about.setAttribute('aria-label', t('about')); }
+function drawAbout() { const list = [...new Set([...Object.values(MOVES_TEXT), ...Object.values(REGIONS_TEXT)].flatMap(x => x.src))]; about.innerHTML = `<h2>${t('about')}</h2>${UI.aboutText[L].map(([a, b]) => `<h3>${a}</h3><p>${b}</p>`).join('')}<h3>${t('sources')}</h3><ul>${list.map(k => `<li>${link(k)}</li>`).join('')}</ul><p><a href="./#start">${t('home')}</a></p><button data-shut="1">${t('close')}</button>`; about.setAttribute('aria-label', t('about')); }
 function words() { L = keep.lang === 'de' ? 0 : 1; document.documentElement.lang = keep.lang; document.title = t('title'); canvas.setAttribute('aria-label', t('stage')); drawTools(); drawPanel(); drawAbout(); drawRun(); shown = ''; }
 
 /* ---- where we are ---- */
@@ -64,7 +66,7 @@ const go = (r, m, side) => { const s = r ? `#${r}${REGIONS[r].pair ? '-' + (side
 function route(first) {
   const [a, m] = decodeURIComponent(location.hash.slice(1)).split('/'), [id, sd] = a.split('-'), was = move, old = reg.id; stopRun(); done = null;
   reg.id = Object.hasOwn(REGIONS, id) ? id : null; if (reg.id && REGIONS[id].pair) reg.side = { l: 'L', r: 'R', b: 'B' }[sd] ?? 'L'; else reg.side = reg.id ? '' : 'L';
-  move = reg.id && REGIONS[reg.id].moves.includes(m) ? m : null; if (!was || old !== reg.id || first) reg.at = reg.side === 'R' ? 'R' : 'L';
+  if (old !== reg.id) checked = false; move = reg.id && !shut() && REGIONS[reg.id].moves.includes(m) ? m : null; if (!was || old !== reg.id || first) reg.at = reg.side === 'R' ? 'R' : 'L';
   playing = true; drawPanel(!first); drawTools(); figure(first ? 0 : undefined);
 }
 function figure(secs) {
@@ -109,6 +111,7 @@ function finish(all) { stopRun(); playing = true; live.textContent = t('done'); 
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if ('go' in d) go(d.go || null, null, d.go === reg.id ? reg.side : 'B'); else if (d.move) go(reg.id, d.move);
+  else if (d.checked) { checked = true; drawPanel(true); }
   else if (d.side) { if (move) { reg.at = d.side; drawPanel(); show(move, d.side); } else go(reg.id, null, d.side); }
   else if (d.rep) { keep.reps[move] = Math.min(30, Math.max(1, reps(move) + +d.rep)); store(); panel.querySelector('.step output').textContent = reps(move); }
   else if (d.run) startRun(d.run === 'all'); else if (d.play) { playing = !playing; drawTools(); tools.querySelector('[data-play]').focus(); }
