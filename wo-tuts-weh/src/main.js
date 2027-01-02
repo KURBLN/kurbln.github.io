@@ -12,7 +12,8 @@ const pick = (v, ok, or) => (ok.includes(v) ? v : or), keep = { lang: pick(saved
 for (const k of IDS) { const n = saved.reps?.[k]; if (Number.isInteger(n) && n >= 1 && n <= 30) keep.reps[k] = n; }
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(keep)); } catch { /* private window: nothing is kept */ } };
 
-let L = 0; const t = (k, o = {}) => UI[k][L].replace(/\{(\w)\}/g, (_, x) => o[x]), mt = id => { const m = MOVES_TEXT[id]; return { name: m.name[L], why: m.why[L], steps: m.steps[L], feel: m.feel[L], easy: m.easy[L], cues: m.cues[L], src: m.src }; };
+let L = 0; const t = (k, o = {}) => UI[k][L].replace(/\{(\w)\}/g, (_, x) => o[x]), mt = id => { const m = MOVES_TEXT[id]; return { name: m.name[L], why: m.why[L], steps: m.steps[L], feel: m.feel[L], easy: m.easy[L], cues: m.cues[L], care: m.care?.[L], src: m.src }; };
+const careful = m => (m.care ? `<div class="warn"><h3>${t('dont')}</h3><p class="plain">${m.care}</p></div>` : '');
 const regionName = (id, side) => REGIONS_TEXT[id].name[L] + (REGIONS[id].pair && side ? ` ${UI.of[side][L]}` : ''), reps = id => keep.reps[id] ?? MOVES[id].reps;
 const reg = { id: null, side: 'L' }; let move = null, view, playing = true, run = null, cur = null, done = null;
 
@@ -26,12 +27,12 @@ const sides = (on, all) => `<div class="seg" role="group" aria-label="${t('side'
 
 function drawPanel(focus) {
   const r = reg.id && REGIONS[reg.id]; let h = '';
-  if (run && run.list[run.i]) { const it = run.list[run.i], m = mt(it.id); h = `<h2>${m.name}</h2><p class="lead">${m.why}</p><ol class="how">${m.steps.map(s => `<li><span>${s}</span></li>`).join('')}</ol><div class="facts"><div><h3>${t('feel')}</h3><p>${m.feel}</p></div><div><h3>${t('easy')}</h3><p>${m.easy}</p></div></div><p>${t('rule')}</p>${run.list[run.i + 1] ? `<p class="soft">${t('next')}: ${mt(run.list[run.i + 1].id).name}${MOVES[run.list[run.i + 1].id].both ? `, ${UI.of[run.list[run.i + 1].side][L]}` : ''}</p>` : ''}`; }
+  if (run && run.list[run.i]) { const it = run.list[run.i], m = mt(it.id); h = `<h2>${m.name}</h2><p class="lead">${m.why}</p><ol class="how">${m.steps.map(s => `<li><span>${s}</span></li>`).join('')}</ol>${careful(m)}<div class="facts"><div><h3>${t('feel')}</h3><p>${m.feel}</p></div><div><h3>${t('easy')}</h3><p>${m.easy}</p></div></div><p>${t('rule')}</p>${run.list[run.i + 1] ? `<p class="soft">${t('next')}: ${mt(run.list[run.i + 1].id).name}${MOVES[run.list[run.i + 1].id].both ? `, ${UI.of[run.list[run.i + 1].side][L]}` : ''}</p>` : ''}`; }
   else if (done) h = `<button class="back" data-go="${reg.id}">← ${regionName(reg.id, reg.side)}</button><h2>${t('done')}</h2>${done.said ? `<p class="lead">${t('said' + done.said[0].toUpperCase() + done.said.slice(1))}</p><button class="back" data-go="">${t('body')}</button>` : `<p class="lead">${t('ask')}</p><div class="feel">${['better', 'same', 'worse'].map(k => `<button data-feel="${k}">${t(k)}</button>`).join('')}</div>`}`;
   else if (move) {
     const m = mt(move), M = MOVES[move], l = r.moves, i = l.indexOf(move);
     h = `<button class="back" data-go="${reg.id}">← ${regionName(reg.id, reg.side)}</button><h2>${m.name}</h2><p class="lead">${m.why}</p>${M.both ? sides(reg.at, false) : ''}
-<ol class="how">${m.steps.map(s => `<li><span>${s}</span></li>`).join('')}</ol>
+<ol class="how">${m.steps.map(s => `<li><span>${s}</span></li>`).join('')}</ol>${careful(m)}
 <div class="step"><h3>${t('reps')}${M.both ? `, ${t('perSide')}` : ''}</h3><button data-rep="-1" aria-label="${t('less')}">−</button><output>${reps(move)}</output><button data-rep="1" aria-label="${t('plus')}">+</button></div>
 <div class="start"><button class="go" data-run="one">${t('go')}</button></div>
 <div class="facts"><div><h3>${t('feel')}</h3><p>${m.feel}</p></div><div><h3>${t('easy')}</h3><p>${m.easy}</p></div></div><p>${t('rule')}</p>
@@ -41,7 +42,7 @@ function drawPanel(focus) {
     const round = r.moves.slice(0, ROUND), rest = r.moves.slice(ROUND), log = keep.log.filter(x => x.r === reg.id).slice(-3).reverse(), T = REGIONS_TEXT[reg.id];
     h = `<button class="back" data-go="">← ${t('body')}</button><h2>${T.name[L]}</h2>${r.pair ? sides(reg.side, true) : ''}`;
     if (r.warn) h += `<p class="lead">${t('noEx')}</p>${warning(reg.id)}<div><button data-go="${T.other}">${t('other', { r: REGIONS_TEXT[T.other].name[L] })}</button></div>`;
-    else h += `${warning(reg.id)}<div class="start"><button class="go" data-run="all">${t('round')}</button><span>${t('minutes', { n: round.length, m: mins(round) })}</span></div><ul class="moves">${round.map(row).join('')}</ul>${rest.length ? `<h3>${t('more')}</h3><ul class="moves">${rest.map(row).join('')}</ul>` : ''}<p>${t('rule')}</p>`;
+    else h += `${warning(reg.id)}${T.care ? `<p>${T.care[L]}</p>` : ''}<div class="start"><button class="go" data-run="all">${t('round')}</button><span>${t('minutes', { n: round.length, m: mins(round) })}</span></div><ul class="moves">${round.map(row).join('')}</ul>${rest.length ? `<h3>${t('more')}</h3><ul class="moves">${rest.map(row).join('')}</ul>` : ''}<p>${t('rule')}</p>`;
     if (log.length) h += `<div><h3>${t('last')}</h3><ul class="log">${log.map(x => `<li><span>${new Date(x.t).toLocaleDateString(keep.lang === 'de' ? 'de-DE' : 'en-GB', { day: 'numeric', month: 'long' })}</span><span>${t(x.f)}</span></li>`).join('')}</ul><button class="back small" data-forget="1">${t('forget')}</button></div>`;
     if (T.src.length) h += `<p class="small soft">${t('source')}: ${T.src.map(link).join(', ')}</p>`;
   } else h = `<h1>${t('title')}</h1><p class="lead">${t('lead')}</p><p class="soft">${t('turn')}</p><div><h3>${t('list')}</h3><div class="parts">${REGION_IDS.map(id => `<button data-go="${id}">${REGIONS_TEXT[id].name[L]}</button>`).join('')}</div></div>`;
@@ -84,9 +85,9 @@ function play(dt) {
   if (cur.part === 'go') {
     if (!cur.t && run && cur.rep < 2) speak(words2[cur.w]);
     cur.t += dt; const text = words2[cur.w] || (M.flow ? words2[0] : ''); view.step(cur.from, to, Math.min(1, cur.t / secs)); say(text, run ? String(cur.rep + 1) : '', !run);
-    if (cur.t >= secs) { cur.part = 'stay'; cur.t = 0; if (run && hold >= 5 && cur.rep < 2) speak(t('hold')); }
+    if (cur.t >= secs) { cur.part = 'stay'; cur.t = 0; if (run && hold >= 5 && cur.rep < 2 && M.rest !== cur.w) speak(t('hold')); }
   } else {
-    cur.t += dt; if (run && hold >= 3) say(t('hold'), String(Math.max(1, Math.ceil(hold - cur.t))), false);
+    cur.t += dt; if (run && hold >= 3) say(t(M.rest === cur.w ? 'ease' : 'hold'), String(Math.max(1, Math.ceil(hold - cur.t))), false);
     if (cur.t >= stay) { cur.part = 'go'; cur.t = 0; cur.from = to; cur.w = (cur.w + 1) % M.way.length; if (!cur.w) { cur.rep++; if (run) { if (cur.rep >= run.list[run.i].reps) nextItem(); else { if (cur.rep >= 2) speak(String(cur.rep + 1)); drawRun(); } } } }
   }
 }

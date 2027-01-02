@@ -152,7 +152,10 @@ export class Figure {
   }
   pose(W, P, p) {
     for (const n of NAMES) { this.parts[n].group.position.copy(W[n].p); this.parts[n].group.quaternion.copy(W[n].q); }
-    const at = (n, r) => r.map(v => new V(...v).applyQuaternion(W[n].q).add(W[n].p)), arr = r => r.map(v => v.toArray());
+    // breath, 0 to 1: the ribcage grows wider and deeper, away from whatever it lies on
+    const air = P.air || 0, rib = this.parts.chest.group, down = new V(0, 0, 1).applyQuaternion(W.chest.q).y < -0.4 ? 1 : -1, bx = 1 + 0.09 * air, bz = 1 + 0.24 * air, lift = [0, 0, -down * 0.44 * (bz - 1)];
+    rib.scale.set(bx, 1, bz); rib.position.add(new V(...lift).applyQuaternion(W.chest.q));
+    const at = (n, r) => r.map(v => (n === 'chest' && air ? new V(v[0] * bx, v[1], v[2] * bz + lift[2]) : new V(...v)).applyQuaternion(W[n].q).add(W[n].p)), arr = r => r.map(v => v.toArray());
     const F = p.form, m = (male, female) => male + (female - male) * F, T = p.torso, B = p.bulk, D = 0.6 + 0.4 * B, tr = (r, w) => r.map(([x, y, z]) => [x * w, y * T, z * D]);
     // waist: hangs between ribcage and pelvis, bulging a little where the two masses pinch it
     const top = at('chest', tr(ring(0.58, m(0.49, 0.455), m(0.372, 0.345), m(0.33, 0.3), { fw: 0.44 }), p.shoulders)), low = at('pelvis', tr(ring(0.16, 0.5, 0.3, 0.33, { fw: 0.5 }), p.hips));

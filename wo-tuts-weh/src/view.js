@@ -21,10 +21,11 @@ export function createView(canvas) {
   const inked = (g, no) => { const n = g.attributes.position.count; g.setAttribute('pid', new THREE.BufferAttribute(new Float32Array(n).fill(no), 1)); g.setAttribute('jid', new THREE.BufferAttribute(new Float32Array(n).fill(40 + no % 7), 1)); return g; };
   const mat = new THREE.Mesh(inked(new THREE.BoxGeometry(1, 0.1, 1), 64001), new THREE.MeshBasicMaterial({ color: 0x8fb0a3 })); mat.layers.enable(BODY); mat.position.y = -0.062; mat.visible = false;
   const towel = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xe9c46a, side: THREE.DoubleSide })); towel.layers.enable(BODY); towel.frustumCulled = false; towel.visible = false;
-  scene.add(sun, sun.target, bounce, new THREE.AmbientLight(0xe6cfb4, Math.PI * 0.15), mat, towel, floor, fig.root);
+  const things = new THREE.Group(); // ball, roll, pillow, wall, post: whatever the exercise needs
+  scene.add(things, sun, sun.target, bounce, new THREE.AmbientLight(0xe6cfb4, Math.PI * 0.15), mat, towel, floor, fig.root);
 
-  const v = { who: 'female', look: 'brush', props: { ...S.FIGURES.female }, pose: null, W: null, az: 24, el: 8, mid: new V(0, 3.7, 0), box: [], lift: 0, move: null, side: 'L', keys: [], dirty: true, glide: null, region: null, hover: null };
-  const place = P => { v.pose = P; v.W = S.fk(P, v.props); fig.pose(v.W, P, v.props); v.dirty = true; paint(); if (v.move && MOVES[v.move].band) strap(); };
+  const v = { who: 'female', look: 'brush', props: { ...S.FIGURES.female }, pose: null, W: null, az: 24, el: 8, mid: new V(0, 3.7, 0), box: [], things, lift: 0, move: null, side: 'L', keys: [], dirty: true, glide: null, region: null, hover: null };
+  const place = P => { v.pose = P; v.W = S.fk(P, v.props); fig.pose(v.W, P, v.props); v.dirty = true; paint(); if (v.move && MOVES[v.move].band) strap(); if (v.move && MOVES[v.move].hands) tie(); };
   function paint() {
     const set = (i0, n, l) => { for (let i = 0; i < n; i++) { const s = sore.spots.value[i0 + i], q = l[i]; q ? s.set(q[0].x, q[0].y, q[0].z, q[1]) : s.set(0, -99, 0, 0.001); } };
     set(0, 12, v.region ? places(v.region.id, v.region.side, v.W, v.props) : []); set(12, 4, v.hover ? places(v.hover.id, v.hover.side, v.W, v.props) : []); v.dirty = true;
@@ -34,6 +35,24 @@ export function createView(canvas) {
     const path = new THREE.CurvePath(); for (let i = 1; i < pts.length; i++) path.add(new THREE.LineCurve3(pts[i - 1], pts[i])); const line = []; for (let i = 1; i < pts.length; i++) for (let k = i > 1 ? 1 : 0; k <= 6; k++) line.push(pts[i - 1].clone().lerp(pts[i], k / 6));
     const wide = new V(0, 0, 0.13).applyQuaternion(W[f].q), a = [], ix = []; line.forEach((q, i) => { a.push(...q.clone().add(wide).toArray(), ...q.clone().sub(wide).toArray()); if (i) ix.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1); });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); g.setIndex(ix); g.computeVertexNormals(); towel.geometry.dispose(); towel.geometry = inked(g, 64077);
+  }
+  const COLOR = { ball: 0xd9603b, roll: 0xe9c46a, pillow: 0xf3ead2, wall: 0xd3cab4, post: 0xb98e5e };
+  /** Put the things in place once, from the pose they are measured on. k: kind, on: joint, at: spot on it, key: which pose. Sizes in head-heights. */
+  function furnish(id, flip) {
+    for (const t of [...things.children]) { things.remove(t); t.geometry.dispose(); t.material.dispose(); }
+    (MOVES[id].props || []).forEach((d, i) => {
+      const swap = n => (flip ? n.replace(/[LR]$/, c => (c === 'L' ? 'R' : 'L')) : n), g = flip ? -1 : 1, W = S.fk(v.keys[d.key ?? start(id)], v.props), j = W[swap(d.on)], at = new V(d.at[0] * g, d.at[1], d.at[2]).applyQuaternion(j.q).add(j.p); let geo, place, turn = 0;
+      if (d.k === 'ball') { geo = new THREE.IcosahedronGeometry(d.r, 2); place = new V(at.x, d.y ?? d.r, at.z); }
+      else if (d.k === 'roll') { geo = new THREE.CylinderGeometry(d.r, d.r, d.len, 12).rotateX(Math.PI / 2); turn = (d.turn || 0) * g * D; place = new V(at.x, d.y ?? d.r, at.z); }
+      else if (d.k === 'pillow') { const q = S.fk(v.keys[d.key ?? start(id)], v.props).head, low = Math.min(...[[0, 0.4, -0.46], [0.34, 0.35, 0], [-0.34, 0.35, 0], [0, 0.1, 0.42]].map(c => new V(...c).applyQuaternion(q.q).add(q.p).y)), h = Math.max(0.08, low + 0.05); geo = new THREE.BoxGeometry(d.w ?? 1.5, h, d.d ?? 1, 1, 1, 1); place = new V(at.x, h / 2, at.z); }
+      else if (d.k === 'post') { geo = new THREE.BoxGeometry(0.22, 7.6, 0.3); place = new V(at.x, 3.8, at.z); }
+      else { const n = new V(d.n[0] * g, 0, d.n[2]), x = Math.abs(n.x) > 0.5; geo = new THREE.BoxGeometry(x ? 0.12 : d.w, d.h, x ? d.w : 0.12); place = at.addScaledVector(n, 0.07 + (d.gap || 0)).setY(d.h / 2); if (!x) place.x = (d.x || 0) * g; }
+      const t = new THREE.Mesh(inked(geo, 64101 + i * 13), new THREE.MeshBasicMaterial({ color: COLOR[d.k] })); t.layers.enable(BODY); t.position.copy(place); t.rotation.y = turn; if (d.k === 'wall') t.userData.n = new V(d.n[0] * g, 0, d.n[2]); things.add(t);
+    });
+  }
+  function tie() { // a band from hand to hand
+    const W = v.W, at = (n, y) => new V(0, y, 0).applyQuaternion(W[n].q).add(W[n].p), a = at('handL', -0.3), b = at('handR', -0.3), u = new V(0, 0.09, 0), g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([a.clone().add(u), a.clone().sub(u), b.clone().add(u), b.clone().sub(u)].flatMap(q => q.toArray()), 3)); g.setIndex([0, 1, 2, 2, 1, 3]); g.computeVertexNormals(); towel.geometry.dispose(); towel.geometry = inked(g, 64077);
   }
   const reachOf = (Ps, only) => Ps.flatMap(P => { const W = S.fk(P, v.props); return S.NAMES.filter(n => !only || only.includes(n)).flatMap(n => [W[n].p, ...({ head: [[0, 0.8, 0]], handL: [[0, -0.7, 0]], handR: [[0, -0.7, 0]], footL: [[0, -0.2, 0.8]], footR: [[0, -0.2, 0.8]] }[n] || []).map(o => new V(...o).applyQuaternion(W[n].q).add(W[n].p))]); });
   const centre = pts => { const b = new THREE.Box3().setFromPoints(pts); return b.getCenter(new V()); };
@@ -56,7 +75,7 @@ export function createView(canvas) {
   function render() {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; const T = Math.tan(camera.fov * D / 2), g = v.glide, k = g ? ease(Math.min(1, g.t / g.secs)) : 1;
     const dist = g ? g.d0 + (distance(g.box, g.mid, g.az, g.el) - g.d0) * k : distance(v.box, v.mid, v.az, v.el);
-    camera.position.set(Math.sin(v.az * D) * Math.cos(v.el * D), Math.sin(v.el * D), Math.cos(v.az * D) * Math.cos(v.el * D)).multiplyScalar(dist).add(v.mid); camera.lookAt(v.mid); camera.updateMatrixWorld();
+    camera.position.set(Math.sin(v.az * D) * Math.cos(v.el * D), Math.sin(v.el * D), Math.cos(v.az * D) * Math.cos(v.el * D)).multiplyScalar(dist).add(v.mid); camera.lookAt(v.mid); camera.updateMatrixWorld(); for (const t of things.children) if (t.userData.n) t.visible = camera.position.clone().sub(t.position).dot(t.userData.n) < 0; // seen from behind, a wall steps aside
     const c = v.W.pelvis.p, a = (v.az - 52) * D, e = 50 * D, dir = new V(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); setSun(dir); sun.target.position.set(c.x, 1.5, c.z); sun.position.copy(dir).multiplyScalar(18).add(sun.target.position);
     const look = LOOKS[v.look], r = renderer.getPixelRatio(), s = Math.min(1.2, Math.max(0.3, h / 2 / T / dist / 74)); hatch.hMode.value = look.h; hatch.hGap.value = 6 * r * Math.max(0.7, s); hatch.hWide.value = r * Math.max(0.7, s);
     draw(renderer, scene, camera, makeLens({ T, a: camera.aspect }), { weight: look.w * s, fade: Math.min(1, s * 1.25), style: look.style, reach: dist, onScale: () => {} });
@@ -67,8 +86,8 @@ export function createView(canvas) {
     setLook(l) { v.look = l; v.dirty = true; },
     region(id, side) { v.region = id ? { id, side } : null; sore.sHow.value = id ? 0.001 : sore.sHow.value; if (v.W) paint(); },
     hover(r) { const a = v.hover; if (a?.id === r?.id && a?.side === r?.side) return; v.hover = r; if (r) paint(); v.dirty = true; },
-    stand(id, secs, side) { v.move = null; towel.visible = false; const P = S.poseFrom(STANDING, v.props), [az, el] = id ? REGIONS[id].from : [v.az0 ?? 24, 8]; go(P, { az: side === 'R' ? -az : az, el, pts: reachOf([P]), m: null }, secs); },
-    exercise(id, side, secs) { v.move = id; v.side = side; v.keys = keyPoses(id, v.props, side); v.fix = fixed(id, side); towel.visible = !!MOVES[id].band; const [az, el] = eye(id, side); const near = MOVES[id].near, far = side === 'R' ? near?.map(n => n.replace(/[LR]$/, c => (c === 'L' ? 'R' : 'L'))) : near; go(v.keys[start(id)], { az, el, pts: reachOf(v.keys, far), m: lay(v.keys) }, secs); },
+    stand(id, secs, side) { v.move = null; towel.visible = false; things.visible = false; const P = S.poseFrom(STANDING, v.props), [az, el] = id ? REGIONS[id].from : [v.az0 ?? 24, 8]; go(P, { az: side === 'R' ? -az : az, el, pts: reachOf([P]), m: null }, secs); },
+    exercise(id, side, secs) { v.move = id; v.side = side; v.keys = keyPoses(id, v.props, side); v.fix = fixed(id, side); towel.visible = !!(MOVES[id].band || MOVES[id].hands); things.visible = true; furnish(id, MOVES[id].half ? side === 'L' : side === 'R'); const [az, el] = eye(id, side); const near = MOVES[id].near, far = side === 'R' ? near?.map(n => n.replace(/[LR]$/, c => (c === 'L' ? 'R' : 'L'))) : near; go(v.keys[start(id)], { az, el, pts: reachOf(v.keys, far), m: lay(v.keys) }, secs); },
     /** Show the way from key pose a to key pose b, 0..1. */
     step(a, b, k) { if (!v.glide) place(between(v.keys[a], v.keys[b], MOVES[v.move].flow ? k : ease(k), v.props, v.fix)); },
     turn(dx, dy) { if (v.glide) return; v.az = wrap(v.az + dx); v.el = Math.min(70, Math.max(-6, v.el + dy)); v.dirty = true; },
